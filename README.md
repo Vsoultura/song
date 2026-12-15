@@ -1,6 +1,6 @@
 # 央央大宝歌单
 
-[打开在线歌单](https://vsoultura.github.io/song/)
+[打开在线歌单](https://vsoultura.github.io/song/) · [直播滚动直达](https://vsoultura.github.io/song/#live)
 
 适合唱见直播、观众选歌和投屏互动的静态歌单，首版收录 120 首古风歌曲。打开 `index.html` 就能预览，没有依赖安装或构建步骤。页面只收录歌名与搜索用的拼音，不含音源、歌词或伴奏。
 
@@ -15,6 +15,16 @@
 
 [GitHub Pages 官方说明](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) · [配置分支发布](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) · [使用限制](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
 
+## 直播滚动
+
+点击首页的「直播滚动」，或者把 `https://vsoultura.github.io/song/#live` 作为直播浏览器源。自己部署时把地址替换成自己的 Pages 网址，并保留末尾的 `#live`。建议横屏用 1920 × 1080，竖屏用 1080 × 1920。
+
+- 进入后直接循环展示完整歌单，独立于搜索、收藏和本场队列。横屏三列，竖屏两列，沿用原有编号。
+- 单击、轻触画面或按空格暂停和继续，滚轮或拖动可以前后浏览。鼠标停留不会暂停。
+- 在主页的速度菜单选择 0.5×、1×、2×，直播中也可按 ↑ 加速、↓ 减速。标准速度下每 2.65 秒滚过一排。
+- 用右上角「返回」或 Esc 回到主页。浏览器支持全屏时，按 F 可以切换全屏。
+- 启用系统「减少动态效果」时关闭装饰动效，歌单仍会按选定速度滚动。
+
 ## 直播时怎么用
 
 **观众**打开歌单，输入歌名、拼音、首字母或编号，点歌名，再点「复制点歌口令」，把 `点歌《大鱼》` 发到直播间。喜欢的歌可以点爱心收藏。
@@ -25,7 +35,6 @@
 
 | 功能 | 玩法 |
 | --- | --- |
-| 自动滚动 | 选 0.5×、1× 或 2×。鼠标移入曲目时暂时停住，移开继续。手动滚轮、触屏滑动、搜索、打开弹窗都会停止。长列表到底后停 1.5 秒再回到首行。 |
 | 随机一曲 | 只抽当前搜索结果或收藏列表里的可选曲目。抽到的歌本轮不再出现，直到本轮抽完并重新开签。 |
 | 喊停抽歌 | 「更多玩法」里开始滚动歌名，观众喊停时按空格或点按钮定格。与「随机一曲」共用本轮抽签记录。 |
 | 弹幕三选一 | 随机给出三首不同的歌，请观众发 1、2、3。唱见看弹幕后点击胜出曲目入队。 |
@@ -44,7 +53,7 @@
 
 随机一曲、喊停、转盘、翻牌和唱法盲盒共用去重记录，只有揭晓后才记入本轮。其他玩法独立选题。抽歌都遵循搜索和收藏范围，排除本机待唱和已唱。每台设备各自保存记录，清理站点数据或更换浏览器后无法恢复。
 
-**快捷键**　`/` 搜索，唯一结果按 `Enter` 打开。页面上按空格切换滚动，喊停时按空格定格，`R` 随机，`Q` 队列，`Esc` 关闭弹窗。
+**快捷键**　`/` 搜索，唯一结果按 `Enter` 打开。首页空格进入直播滚动，喊停时按空格定格，`R` 随机，`Q` 队列，`Esc` 关闭弹窗。
 
 ## 维护歌单
 
@@ -69,6 +78,7 @@
 | `songs.js` | 人工维护的歌名和拼音 |
 | `catalog.js` | 曲库解析、检索、可选范围、抽样、恢复本机状态 |
 | `app.js` | 界面交互、键盘、滚动、队列和本地保存 |
+| `live.js`、`live.css`、`lake.js` | 独立滚动视图、无缝循环、湖面光影与手势控制 |
 | `stage.js`、`stage.css` | 抽签、转盘、翻牌、动效和音效 |
 | `games.js`、`poster.js` | 互动玩法、心情精选和本机海报绘制 |
 | `assets/` | 本地插画、标志、字体及字体许可 |
@@ -80,4 +90,4 @@
 
 ## 素材
 
-月夜行舟背景为本项目生成的插画。项目内使用 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng) 和 [Noto Serif SC](https://github.com/google/fonts/tree/main/ofl/notoserifsc) 字体子集，随附 [Ma Shan Zheng 许可](assets/fonts/mashanzheng-OFL.txt) 和 [Noto Serif SC 许可](assets/fonts/notoserifsc-OFL.txt)。分发时保留许可文件。
+月夜行舟背景和直播用的横竖屏山水均为本项目生成的插画。项目内使用 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng) 和 [Noto Serif SC](https://github.com/google/fonts/tree/main/ofl/notoserifsc) 字体子集，随附 [Ma Shan Zheng 许可](assets/fonts/mashanzheng-OFL.txt) 和 [Noto Serif SC 许可](assets/fonts/notoserifsc-OFL.txt)。分发时保留许可文件。

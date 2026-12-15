@@ -116,18 +116,15 @@ function add(song, challenge = "") {
 }
 
 function filterChanged() {
-  stopScroll();
   const pinned = toolbar.getBoundingClientRect().top <= 0;
   render();
   if (pinned) window.scrollTo(0, listTop());
 }
 search.addEventListener("input", filterChanged);
-search.addEventListener("focus", stopScroll);
 
 function show(title, html, back = false, mode = "") {
   stopStage();
   panel.className = mode;
-  stopScroll();
   hideSpeeds();
   const message = $("#toast");
   message.hidden = true;
@@ -267,16 +264,12 @@ function help() {
     <h3>观众点歌</h3><p>搜歌名、全拼、首字母或编号，如“大鱼”、“dayu”、“dy”或“011”。点歌名复制口令，发到直播间。爱心用于本机收藏。</p>
     <h3>唱见排歌</h3><p>按 ＋ 加入本机队列，可以置顶、移出、标记唱完或复制本场歌单。观众的操作不会自动同步过来。</p>
     <h3>随机与互动</h3><p>只从当前搜索或收藏范围选歌，跳过待唱和已唱。随机一曲、喊停、转盘、翻牌和盲盒共享抽签记录。抽取时按空格可定格或跳过，右上角可开关音效。弹幕投票由唱见手动确认结果。</p>
-    <h3>自动滚动</h3><p>点右侧箭头调速。鼠标移到曲目上暂时停住，移开继续。手动滑动、搜索或打开弹窗会停止。滚到底后自动回到首行。</p>
-    <h3>快捷键</h3><p>空格 滚动或暂停　/ 搜索　R 随机　Q 队列　Esc 关闭</p>
+    <h3>直播滚动</h3><p>进入后循环展示全部歌曲。点击画面或按空格暂停、继续，滑动或滚轮可调整位置。用上下方向键调速，按 Esc 返回。直播软件可直接打开<a href="#live">直播页</a>。</p>
+    <h3>快捷键</h3><p>空格 开启直播滚动　/ 搜索　R 随机　Q 队列　Esc 关闭</p>
   </div>`);
 }
 
 const paceMenu = $("#speedList");
-const scrollButton = $("#scroll");
-let playing = false;
-let hovering = false;
-let frame = 0;
 function listTop() {
   return Math.round($(".hero").getBoundingClientRect().bottom + window.scrollY);
 }
@@ -293,74 +286,7 @@ function hideSpeeds() {
   $("#speed").setAttribute("aria-expanded", "false");
 }
 
-function showPlayback() {
-  scrollButton.setAttribute("aria-pressed", playing);
-  scrollButton.innerHTML = playing ? icon("pause") + (hovering ? "悬停中" : "暂停滚动") : icon("play") + "自动滚动";
-}
-function stopScroll() {
-  if (!playing) return;
-  playing = hovering = false;
-  cancelAnimationFrame(frame);
-  showPlayback();
-}
-
-function toggleScroll() {
-  if (playing) return stopScroll();
-  const bottom = document.documentElement.scrollHeight - innerHeight;
-  if (bottom <= listTop() && scrollY >= bottom - 1) {
-    toast("当前曲目一屏就能看完");
-    return;
-  }
-  playing = true;
-  showPlayback();
-  let y = scrollY;
-  let lastTime = performance.now();
-  let bottomTime = 0;
-  function step(now) {
-    const elapsed = Math.min(now - lastTime, 80);
-    lastTime = now;
-    if (!hovering && !document.hidden && paceMenu.hidden) {
-      const bottom = document.documentElement.scrollHeight - innerHeight;
-      if (y >= bottom) {
-        if (bottom <= listTop()) return stopScroll();
-        bottomTime += elapsed;
-        if (bottomTime >= 1500) {
-          y = listTop();
-          bottomTime = 0;
-        }
-      } else {
-        y = Math.min(bottom, y + elapsed * .035 * state.pace);
-      }
-      window.scrollTo(0, Math.round(y));
-    }
-    frame = requestAnimationFrame(step);
-  }
-  frame = requestAnimationFrame(step);
-}
-
-// 仅在鼠标主动移入时停住，避免页面自行滚到静止的鼠标下方就意外暂停。
-grid.addEventListener("pointermove", event => {
-  if (playing && !hovering && event.pointerType === "mouse") {
-    hovering = true;
-    showPlayback();
-  }
-});
-grid.addEventListener("pointerleave", () => {
-  if (hovering) {
-    hovering = false;
-    showPlayback();
-  }
-});
-window.addEventListener("wheel", stopScroll, {passive:true});
-window.addEventListener("touchmove", stopScroll, {passive:true});
-let lastWidth = innerWidth;
-window.addEventListener("resize", () => {
-  // 移动浏览器收起地址栏时只有视口高度变化。
-  if (lastWidth !== innerWidth) stopScroll();
-  lastWidth = innerWidth;
-  updatePosition();
-});
-
+window.addEventListener("resize", updatePosition);
 
 const full = $('[data-action="fullscreen"]');
 full.hidden = !document.fullscreenEnabled;
@@ -414,7 +340,6 @@ document.addEventListener("click", event => {
     case "help": help(); break;
     case "fullscreen": fullscreen(); break;
     case "top":
-      stopScroll();
       window.scrollTo({top:0, behavior:reducedMotion.matches ? "instant" : "smooth"});
       break;
     case "all":
@@ -477,8 +402,7 @@ document.addEventListener("click", event => {
     case "reveal": celebrate(song, {title:"谜底揭晓", again:"guess"}); break;
     case "scroll":
       hideSpeeds();
-      toggleScroll();
-      button.blur();
+      liveShow.open();
       break;
     case "speed":
       paceMenu.hidden = !paceMenu.hidden;
@@ -494,11 +418,10 @@ document.addEventListener("click", event => {
 });
 
 document.addEventListener("keydown", event => {
-  if (panel.open || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (document.documentElement.classList.contains("live") || panel.open || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
   if (event.key === "Escape") {
     hideSpeeds();
     if (event.target === search) search.blur();
-    stopScroll();
     return;
   }
   if (event.target === search) {
@@ -516,9 +439,8 @@ document.addEventListener("keydown", event => {
   }
   if (event.key === " " && !event.target.closest("button")) {
     event.preventDefault();
-    if (!event.repeat) toggleScroll();
+    if (!event.repeat) liveShow.open();
   }
-  if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(event.key)) stopScroll();
   if (!event.repeat && event.key.toLowerCase() === "r") startDraw("random");
   if (!event.repeat && event.key.toLowerCase() === "q") queueView();
 });
