@@ -30,5 +30,9 @@ function createCadence() {
     last=now;
     return true;
   }
-  return {tick,reset,get tier(){return Math.max(level,state.lightEffects ? 2:0);}};
+  // OBS 的轻量模式先减少环境开销。只有持续掉帧才降低主角分辨率。
+  return {tick,reset,
+    get tier(){return Math.max(level,state.lightEffects ? 2:0);},
+    get actorTier(){return level;}
+  };
 }

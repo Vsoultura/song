@@ -188,20 +188,15 @@ function snowRig(T,rig) {
   return {group,anchors,update,asset:"snow"};
 }
 
-// 每圈在前方停留更久，掠过背面后回到侧前方。手动转镜时固定机位，直到再按环绕。
-function snowAngle(t) {
-  const phase=Math.max(0,t)/56*Math.PI*2;
-  return -.94+phase-.51*Math.sin(phase-1)-.51*Math.sin(1);
-}
-
 function createSnowOrbit(refresh) {
   const mode=$("#snowKey"),orbit=$("#orbitKey"),zoom=$("#focusKey");
   const row=$("#flightControls");
   const key=storageKey+":snow";
   const supported=!!(window.THREE && window.GLTFLoader && window.DecompressionStream);
   let enabled=supported,busy=false,model=null,blocked=false;
-  let seconds=0,angle=-.94,bias=0,manual=0,auto=!reducedMotion.matches;
-  let detail=false,close=0;
+  const camera=createFlightOrbit();
+  let auto=!reducedMotion.matches;
+  let detail=false;
   try {enabled=enabled && localStorage.getItem(key)!=="0";} catch {}
   function label() {
     const active=!!(enabled && model && !blocked);
@@ -246,23 +241,20 @@ function createSnowOrbit(refresh) {
     label();
     refresh();
   }
-  function rotate(delta) {
+  function rotate(delta,vertical=0) {
+    camera.drag(delta,vertical,auto);
     if(auto) {
-      manual=angle;
       auto=false;
       label();
     }
-    manual+=delta;
     if(reducedMotion.matches) refresh();
   }
   function automate() {
     if(reducedMotion.matches) return rotate(Math.PI/4);
-    if(auto) rotate(0);
-    else {
-      bias=angle-snowAngle(seconds);
-      auto=true;
-      label();
-    }
+    if(auto) return rotate(0);
+    camera.resume();
+    auto=true;
+    label();
   }
   function near() {
     detail=!detail;
@@ -271,25 +263,7 @@ function createSnowOrbit(refresh) {
   }
   function frame(shot,t,dt,h) {
     if(!model || !enabled || blocked) return;
-    const calm=reducedMotion.matches;
-    const {move,enter}=shot;
-    if(auto && !calm && !move && t>=5.55) seconds+=dt;
-    if(auto) angle=snowAngle(seconds)+bias+.12*(1-enter);
-    else angle+= (manual-angle)*(calm ? 1:1-Math.exp(-dt*21));
-    close+= (Number(detail)-close)*(calm ? 1:1-Math.exp(-dt*4.6));
-    const focus=close*enter*(1-move);
-    // 转到正面施法时走短弧。施法期间冻结自动机位，收剑后沿原路回到当前航线。
-    const delta=-.31-angle;
-    shot.orbit=angle+move*Math.atan2(Math.sin(delta),Math.cos(delta));
-    shot.turn=.5+.5*Math.cos(shot.orbit);
-    shot.focus=focus;
-    shot.y+=((shot.tall ? .389:.493)*h-shot.y)*focus;
-    shot.elevation=-.044+.064*Math.cos(t*.28)+.016*move+.04*focus;
-    shot.tilt=(-.012+.032*Math.sin(t*.63)+.025*Math.cos(shot.orbit))*(1-move);
-    // 侧飞时稍微退镜，保留右下角控件与剑锋之间的空隙。
-    const profile=Math.sin(shot.orbit)**2;
-    shot.span*=(1+1.14*focus)*(1-.045*profile*(1-move)*(1-focus));
-    shot.bank*=.6;
+    camera.apply(shot,t,dt,h,auto,detail,reducedMotion.matches);
     return model;
   }
   mode.addEventListener("click",toggle);
@@ -305,6 +279,6 @@ function createSnowOrbit(refresh) {
   return {preload,frame,rotate,automate,near,toggle,
     get active(){return enabled && !!model && !blocked;},
     block(value){blocked=value;label();},
-    reset(){if(auto) {seconds=bias=0;angle=-.94;}}
+    reset(){if(auto) camera.reset();}
   };
 }

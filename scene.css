@@ -41,7 +41,7 @@ html{overscroll-behavior:none;overflow:hidden}
   linear-gradient(90deg,#040e2a9c,#0413316b 20%,transparent 35%),
   linear-gradient(0deg,#080e302e,transparent 19%)}
 /* 固定左侧，不随飞行换边。浅色云层经过时也能看清歌名。 */
-.home .live-score{justify-self:start;align-self:center;width:23.5%;height:57%;
+.home .live-score{pointer-events:auto;justify-self:start;align-self:center;width:23.5%;height:57%;
   margin:5vh 0 0 max(.72vw,env(safe-area-inset-left))}
 .home .live-thread{top:1%;height:98%;background:linear-gradient(transparent,#f6d7a835 15%,#ffdeb573,#f6d7a835 85%,transparent)}
 .home .live-glow{background:radial-gradient(ellipse,#f0d7b617,transparent 68%)}
@@ -211,7 +211,8 @@ html{overscroll-behavior:none;overflow:hidden}
 @media(max-aspect-ratio:9/10),(orientation:portrait) and (max-width:650px){
   .home .live-art{mask-image:none}
 }
-#immortal{position:absolute;top:0;left:0;pointer-events:none;transform-origin:top left}
+#immortal,.flight-art{position:absolute;top:0;left:0;pointer-events:none;transform-origin:top left}
+.flight-art{will-change:transform;max-width:none}
 
 /* 右下双环独立处理手势，剑阵、纯歌单和开场期间让出画面。 */
 #flightControls{display:none}

@@ -34,7 +34,7 @@ function createFlight(canvas) {
   let time=0,travel=0,strength=0,casting=false;
   let lastWheel=-Infinity,vistaZoom=0;
   const mist = new Image();
-  let fallbackBlade;
+  let fallbackBlade,fallbackArt,painted;
   let ctx, w, h, edge, tall, last = -Infinity, clock = 0, tier=0;
   const tau = Math.PI*2;
   const fract = n => n-Math.floor(n);
@@ -126,6 +126,7 @@ function createFlight(canvas) {
   function slipstream(shot,front,face) {
     ctx.save();
     const cs=Math.cos(shot.orbit),sn=Math.sin(shot.orbit);
+    const up=Math.sin(shot.elevation),flat=Math.cos(shot.elevation);
     const unit=tall ? w:h;
     const lens=unit*1.45;
     const flow=1-shot.move*.93;
@@ -135,13 +136,13 @@ function createFlight(canvas) {
       if(cloud && i>=15-tier*3) continue;
       const z=fract(s.z-travel/18)*18-9;
       const x=(s.x-.5)*10;
-      const behind=x*sn+z*cs;
+      const y=cloud ? -1.09-.33*s.y:1.83*(s.y-.5)*2+.16*Math.sin(time*.78+s.a);
+      const along=x*sn+z*cs,behind=along*flat+y*up;
       const depth=4.7-behind;
       if ((behind>.12)!==front || depth<.48) continue;
       const near=1/depth;
       const px=shot.x+(x*cs-z*sn)*lens*near;
-      const y=cloud ? -1.09-.33*s.y:1.83*(s.y-.5)*2+.16*Math.sin(time*.78+s.a);
-      const py=shot.y+(behind*shot.elevation-y)*lens*near;
+      const py=shot.y+(along*up-y*flat)*lens*near;
       const radius=cloud ? 5.3*lens*near:(.011+.025*s.b)*lens*near;
       const rx=cloud ? radius*.5:radius,ry=cloud ? radius*.135:radius;
       if(px< -rx || px>w+rx || py< -ry || py>h+ry) continue;
@@ -158,7 +159,7 @@ function createFlight(canvas) {
         if(s.b>.84) {
           ctx.save();
           ctx.translate(px,py);
-          ctx.rotate(Math.atan2(shot.elevation*cs-y*cs*near, sn-x*cs*near));
+          ctx.rotate(Math.atan2(up*cs+(py-shot.y)*cs*flat/lens,sn-(px-shot.x)*cs*flat/lens));
           glow(glints.ice,0,0,radius*(2+9*shot.boost),a*.47,1);
           ctx.restore();
         }
@@ -220,12 +221,33 @@ function createFlight(canvas) {
     ctx.restore();
   }
 
-  // WebGL 不可用时保持同一人设、脚底接触点和施法光源。
+  function releaseArt() {
+    if(!fallbackArt) return;
+    fallbackArt.remove();
+    fallbackBlade.remove();
+    fallbackArt.width=fallbackBlade.width=0;
+    fallbackArt=fallbackBlade=painted=null;
+  }
+  // 无 WebGL 时只在换人时绘制原图。合成层按原生分辨率采样，和云雾降档无关。
   function drawRest(shot,magic,t) {
     const {x,y,span,bank}=shot;
     const dancer=look.image,art=riderArt(look.asset);
     const [cx,footY]=art.base,cy=footY-765,scale=span/1531;
-    fallbackBlade ||= swordArt(false);
+    if(!fallbackArt) {
+      fallbackBlade=swordArt(false);
+      fallbackArt=document.createElement("canvas");
+      for(const layer of [fallbackBlade,fallbackArt]) {
+        layer.className="flight-art";
+        layer.setAttribute("aria-hidden","true");
+      }
+      canvas.after(fallbackBlade,fallbackArt);
+    }
+    if(painted!==dancer) {
+      fallbackArt.width=dancer.width;
+      fallbackArt.height=dancer.height;
+      fallbackArt.getContext("2d").drawImage(dancer,0,0);
+      painted=dancer;
+    }
     const below=((art.seat || footY)-cy)*scale;
     const foot=x+Math.sin(bank)*below;
     const level=y+Math.cos(bank)*below;
@@ -242,20 +264,11 @@ function createFlight(canvas) {
     }
     const palm=onArt(...art.palm);
     if(magic>0) spell.backdrop(ctx,w,h,t,magic,shot.tall,palm,tier);
-    ctx.save();
-    ctx.globalAlpha=shot.visibility;
-    ctx.globalCompositeOperation="source-over";
-    ctx.translate(foot,level+.012*span);
-    ctx.rotate(a);
-    ctx.drawImage(fallbackBlade,-d,-.04*d,d*2,.12*d);
-    ctx.restore();
-    ctx.save();
-    ctx.globalCompositeOperation="source-over";
-    ctx.globalAlpha=shot.visibility;
-    ctx.translate(x,y);
-    ctx.rotate(-bank);
-    ctx.drawImage(dancer,-cx*scale,-cy*scale,1024*scale,1536*scale);
-    ctx.restore();
+    fallbackBlade.style.opacity=fallbackArt.style.opacity=shot.visibility;
+    fallbackBlade.style.transform="translate3d("+foot+"px,"+(level+.012*span)+"px,0) rotate("+a+
+      "rad) scale("+2*d/fallbackBlade.width+","+.12*d/fallbackBlade.height+") translate(-50%,-33.333%)";
+    fallbackArt.style.transform="translate3d("+x+"px,"+y+"px,0) rotate("+(-bank)+
+      "rad) scale("+scale+") translate("+(-cx)+"px,"+(-cy)+"px)";
     return {tip:along(1),hilt:along(-.68),tail:along(-1),head:onArt(...art.focus),palm};
   }
 
@@ -411,7 +424,8 @@ function createFlight(canvas) {
     }
     heavens(t);
     slipstream(view,false);
-    let anchors=studio.frame(w,h,t,shot,strength,tier,entry,actor);
+    let anchors=studio.frame(w,h,t,shot,strength,cadence.actorTier,entry,actor);
+    if(anchors && fallbackArt) releaseArt();
     if(anchors && magic>0) spell.backdrop(ctx,w,h,t,magic,tall,anchors.palm,tier);
     if(!anchors && entry.image.width) anchors=drawRest(shot,magic,t);
     const origin=anchors?.palm || {x:shot.x,y:shot.y};
@@ -445,6 +459,7 @@ function createFlight(canvas) {
     ctx=look=previousView=fromView=null;
     blend=1;
     wardrobe.stop();
+    releaseArt();
     studio.release();
     spell.release();
     if(root.classList.contains("live")) {

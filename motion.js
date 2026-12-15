@@ -149,10 +149,91 @@ function aimFlightCamera(camera,shot,frameHeight) {
   const {enter,move,orbit,elevation,bank,span}=shot;
   const focus=shot.focus || 0;
   const target=765+401*focus;
-  const distance=(6500-2600*focus)/(.12+.88*enter*(1-move)+.88*move);
+  const distance=(shot.distance || 6500-2600*focus)/(.12+.88*enter*(1-move)+.88*move);
+  // 原画的网格按原始镜头标定。仅实体角色随俯仰绕观察点作球面运动。
+  const radius=shot.distance ? distance*Math.cos(elevation):distance;
+  const rise=shot.distance ? distance*Math.sin(elevation):distance*elevation;
   camera.fov=360/Math.PI*Math.atan(765.5*frameHeight/(distance*span));
   camera.updateProjectionMatrix();
-  camera.position.set(distance*Math.sin(orbit),target+distance*elevation,distance*Math.cos(orbit));
+  camera.position.set(radius*Math.sin(orbit),target+rise,radius*Math.cos(orbit));
   camera.lookAt(0,target,0);
   camera.rotateZ(bank);
+}
+
+// 每圈在前方停留更久，掠过背面后回到侧前方。手动转镜时固定机位，直到再按环绕。
+function snowAngle(t) {
+  const phase=Math.max(0,t)/56*Math.PI*2;
+  return -.94+phase-.51*Math.sin(phase-1)-.51*Math.sin(1);
+}
+
+// 俯仰和水平角独立。用展开的角度连续越过背面和 360° 接缝。
+// 环绕恢复时反求同一机位在轨道上的时间，保留正面慢、背面快的节奏。
+function createFlightOrbit() {
+  const start=snowAngle(0),turn=2*Math.PI;
+  let seconds=0,angle=start,pitch=-.1,close=0;
+  let yawGoal=start,pitchGoal=pitch,casting=false,arc=0,arriving=true;
+  function reset() {
+    angle=yawGoal=start;
+    seconds=close=0;
+    pitch=pitchGoal=-.1;
+    casting=false;
+    arriving=true;
+  }
+  function drag(yaw,tilt,automatic) {
+    if(automatic) {
+      yawGoal=angle;
+      pitchGoal=pitch;
+    }
+    yawGoal+=yaw;
+    pitchGoal=Math.max(-.23,Math.min(.52,pitchGoal+tilt));
+  }
+  function resume() {
+    arriving=false;
+    angle=start+((angle-start)%turn+turn)%turn;
+    let lo=0,hi=56;
+    for(let j=0;j<24;j++) {
+      const at=(lo+hi)/2;
+      if(snowAngle(at)<angle) lo=at;
+      else hi=at;
+    }
+    seconds=(lo+hi)/2;
+  }
+  function apply(shot,t,dt,h,auto,detail,calm) {
+    const {enter,move}=shot;
+    const blend=k=>calm ? 1:-Math.expm1(-k*dt);
+    const fly=1-move;
+    if(move>0) {
+      if(!casting) {
+        const delta=-.31-angle;
+        arc=Math.atan2(Math.sin(delta),Math.cos(delta));
+      }
+      casting=true;
+    } else {
+      casting=false;
+      if(auto) {
+        if(enter===1 && !calm) seconds+=dt;
+        angle=snowAngle(seconds)+(arriving ? .48*(1-enter):0);
+        // 迎面低机位，侧向伴飞时升高，背面跟拍时越过肩线。
+        const height=.058-.178*Math.cos(angle+.16)+.066*Math.sin(2*angle-.7);
+        pitch+=(height-pitch)*blend(2.4);
+      } else {
+        angle+=(yawGoal-angle)*blend(15);
+        pitch+=(pitchGoal-pitch)*blend(15);
+      }
+    }
+    close+=(Number(detail)-close)*blend(4.6);
+    const focus=close*enter*fly;
+    shot.focus=focus;
+    shot.orbit=angle+move*arc;
+    const side=Math.sin(shot.orbit),front=Math.cos(shot.orbit);
+    shot.turn=.5+.5*front;
+    shot.elevation=pitch*fly*(1-.45*focus)-.035*move;
+    shot.y+=((shot.tall ? .389:.493)*h-shot.y)*focus;
+    // 以透视镜头随人物推进。拉近时保留额顶空间，侧飞时兼顾剑尖和剑穗。
+    shot.distance=(4100+420*side*side-480*shot.boost)*(1-focus)+2550*focus;
+    shot.span*=(1+1.14*focus)*(1-.052*side*side*fly*(1-focus));
+    shot.tilt=(-.012+.038*Math.sin(t*.63)+.025*front-.048*shot.boost)*fly;
+    shot.bank=(.48*shot.bank-.028*side*shot.boost)*fly*(1-focus);
+  }
+  return {drag,resume,apply,reset};
 }

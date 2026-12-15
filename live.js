@@ -184,11 +184,13 @@ const liveShow = (() => {
   view.addEventListener("pointermove",e=>{
     if (gesture?.id!==e.pointerId) return;
     const dx=e.clientX-gesture.x,dy=e.clientY-gesture.start;
-    if (!gesture.moved && gesture.canTurn && Math.abs(dx)>5 && Math.abs(dx)>Math.abs(dy)) {
+    if (!gesture.moved && gesture.canTurn && !flight.casting && Math.hypot(dx,dy)>5) {
       gesture.turning=gesture.moved=true;
     }
-    if (gesture.turning) {
-      flight.orbit.rotate(-dx*Math.PI*2/Math.max(innerWidth*.68,320));
+    if (gesture.turning && !flight.casting) {
+      flight.orbit.rotate(-dx*Math.PI*2/Math.max(innerWidth*.68,320),
+        (e.clientY-gesture.y)*1.1/Math.max(innerHeight,320));
+      gesture.y=e.clientY;
       gesture.x=e.clientX;
       return;
     }
@@ -234,6 +236,11 @@ const liveShow = (() => {
     if (effects===flight && !flight.casting) {
       const k=e.key.toLowerCase();
       const orbit=flight.orbit;
+      if(orbit.active && e.shiftKey && (k==="arrowup" || k==="arrowdown")) {
+        e.preventDefault();
+        orbit.rotate(0,k==="arrowup" ? .06:-.06);
+        return;
+      }
       if(k==="v" || orbit.active && ["o","z","arrowleft","arrowright"].includes(k)) {
         e.preventDefault();
         if(k.startsWith("arrow")) orbit.rotate(k==="arrowleft" ? -.26:.26);

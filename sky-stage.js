@@ -1,5 +1,12 @@
 "use strict";
 
+// 图层与舞台等高时按实际显示像素采样。分档上限限制抗锯齿缓冲区开销。
+function actorPixels(height,tier,dpr,light) {
+  const scale=Math.min(2,Math.max(light ? 1:1.2,dpr||1))*[1,.92,.78,.62][tier];
+  const cap=[light ? 1344:1536,1216,960,736][tier];
+  return Math.min(cap,Math.max(448,Math.ceil(height*scale/32)*32));
+}
+
 // 三维摄影机与角色共用坐标。渲染分辨率只随设备、窗口与性能档改变。
 function createSkyStage(refresh,orbit) {
   const T=window.THREE;
@@ -13,10 +20,6 @@ function createSkyStage(refresh,orbit) {
   function targetHeight(w,h,tall) {
     return Math.min(h*(tall ? .77:1.115),w*(tall ? 1.51:1.16));
   }
-  function renderHeight(dh,tier) {
-    const ratio=Math.min(2,Math.max(1.35,devicePixelRatio||1))*[1,.86,.72,.6][tier];
-    return Math.min([1248,1088,896,736][tier],Math.max(448,Math.ceil(dh*ratio/32)*32));
-  }
   function setup(pixels) {
     if(!renderer) {
       canvas=document.createElement("canvas");
@@ -26,7 +29,8 @@ function createSkyStage(refresh,orbit) {
       canvas.width=Math.round(pixels*aspect);
       canvas.height=size=pixels;
       try {
-        const gl=canvas.getContext("webgl2",{alpha:true,antialias:true,premultipliedAlpha:true});
+        const gl=canvas.getContext("webgl2",{alpha:true,antialias:true,premultipliedAlpha:true}) ||
+          canvas.getContext("webgl2",{alpha:true,antialias:false,premultipliedAlpha:true});
         if(!gl) {failed=true;orbit.block(true);return;}
         renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true,alpha:true});
       } catch(error) {
@@ -80,6 +84,7 @@ function createSkyStage(refresh,orbit) {
       map.offset.y=1;
     }
     map.colorSpace=T.SRGBColorSpace;
+    map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
     map.needsUpdate=true;
     return {...buildRider(T,map,entry.asset),asset:entry.asset,map};
   }
@@ -121,7 +126,7 @@ function createSkyStage(refresh,orbit) {
     if(failed || (!actor && !entry.image.width)) return;
     const {x,y,tall,move,tilt,boost}=shot;
     const dh=targetHeight(w,h,tall);
-    const pixels=renderHeight(dh,tier);
+    const pixels=actorPixels(dh,tier,devicePixelRatio,state.lightEffects);
     if(!scene) setup(pixels);
     if(!scene) return;
     if(!canvas.isConnected) $("#lakeLight").after(canvas);
