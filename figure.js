@@ -13,10 +13,23 @@ function buildFigure(T,portrait,silk) {
     emissive:map?0x393749:0x13121b,emissiveMap:map
   });
   const face=mat(portrait,0xfff9fa,9), satin=mat(silk), silver=mat(null,0xffe6b9,46);
-  face.color.set(0xb2acb4);
-  face.emissive.set(0xb1acb2);
-  face.specular.set(0x130e1b);
-  const skin=mat(null,0xd5a9a0), pearl=mat(null,0xbfffff,52);
+  face.color.set(0xafa7b2);
+  face.emissive.set(0xbdbbbf);
+  face.specular.set(0x0d0910);
+  // 远景用更细一档的五官纹理，虹膜的月光随 UV 定位，闭眼时被眼皮自然挡住。
+  face.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",`
+      vec4 pigment = texture2D(map, vMapUv, -0.62);
+      vec2 p = vec2(vMapUv.x, 1.0-vMapUv.y)*1254.0;
+      vec2 iris = vec2(abs(p.x-642.0)-133.0, p.y-656.0);
+      float glass = 1.0-smoothstep(13.0, 29.0, length(iris));
+      vec2 glint = vec2(iris.x-3.0, iris.y+6.0);
+      float shine = exp(-dot(glint,glint) / 24.0);
+      pigment.rgb += glass * smoothstep(7.0,14.0,length(iris)) * vec3(0.006,0.033,0.061) + shine*vec3(0.10,0.16,0.22);
+      diffuseColor *= pigment;`).replace("#include <emissivemap_fragment>",
+        "totalEmissiveRadiance *= pigment.rgb;");
+  };
+  const pearl=mat(null,0xbfffff,52);
   const gauze=mat(silk);
   gauze.transparent=true;gauze.opacity=.77;gauze.depthWrite=false;
   const sphere=new T.SphereGeometry(1,12,9);
@@ -74,110 +87,170 @@ function buildFigure(T,portrait,silk) {
     return surface(parent,material,n,profile.length-1,(u,v,put)=>{
       const a=(u-.5)*2*PI, s=sin(a), c=cos(a);
       const [py,y,rx,rz,z,r]=profile[Math.round(v*(profile.length-1))];
-      let x=cx+r*s;
+      const x=cx+r*s;
       if (extra) extra(put,rx*s,y,z+rz*c,x,py,c);
       else put(rx*s,y,z+rz*c,x,py);
     });
   }
 
-  // 颅顶、颧骨、下颌、鼻梁各有独立深度。只在正脸采样五官。
+  // 正面贴图的标志点以像素计。鼻梁、颧骨与下颌分别控制纵深，脸颊顺着下颌收进颈部。
   const rows=[
-    [-46,.003,.003,-.036,4],[-12,.039,.039,-.036,124],[29,.054,.054,-.034,166],[82,.061,.06,-.032,192],
-    [140,.065,.063,-.018,205],[178,.078,.077,-.01,269],
-    [235,.091,.088,-.01,327],[340,.1,.103,-.006,362],[424,.102,.106,-.006,372],
-    [512,.102,.103,-.006,375],[576,.098,.1,-.006,357],[619,.092,.098,-.006,340],
-    [672,.088,.095,-.005,332],[734,.083,.091,-.003,320],[800,.076,.083,.003,297],
-    [858,.063,.069,.013,256],[923,.055,.058,.024,212],
-    [985,.042,.043,.036,160],[1044,.027,.029,.048,103],
-    [1072,.015,.018,.057,66],[1088,.001,.005,.063,5]
+    [-84,.001,.002,-.038,5],[-73,.021,.022,-.038,70],[-39,.044,.045,-.036,144],[7,.056,.055,-.034,187],
+    [67,.061,.064,-.032,214],[135,.07,.071,-.021,249],[186,.082,.081,-.013,286],
+    [259,.094,.095,-.009,334],[352,.1,.102,-.007,378],[443,.1,.101,-.006,385],
+    [522,.096,.098,-.005,373],[593,.089,.094,-.005,351],[653,.082,.089,-.004,327],
+    [707,.077,.083,.001,301],[755,.073,.076,.008,285],[802,.069,.069,.014,268],
+    [848,.064,.062,.020,246],[895,.058,.056,.025,225],[944,.050,.046,.034,197],
+    [984,.041,.036,.043,164],[1021,.031,.028,.051,126],[1050,.021,.02,.058,83],
+    [1069,.012,.013,.063,46],[1077,.0001,.0001,.072,.2]
   ];
-  const skull=roundOut(rows,(a,b)=>Math.ceil((b[0]-a[0])/13)).map(row=>
-    [row[0],.092+(665-row[0])*.000247,...row.slice(1)]);
+  const skull=roundOut(rows,(a,b)=>Math.ceil((b[0]-a[0])/10)).map(row=>
+    [row[0],.092+(661-row[0])*.000248,...row.slice(1)]);
+  const bell=(z,width)=>exp(-((z/width)**2));
+  function facialDepth(x,z,c,py) {
+    // 眼眶处的横截面平缓，向太阳穴过渡时再向后收。两侧眼角不会卷入侧面。
+    const cheek=easeRange(py,350,598)*(1-easeRange(py,841,1040));
+    const nose=.0138*bell(py-809,44)+.0098*bell(py-760,101);
+    const orbit=bell(abs(x)-.033,.021);
+    return z+(.031*cheek*c*(1-c) + nose*bell(x,.013)
+      +.0029*bell(py-830,28)*bell(abs(x)-.009,.007)
+      +.0036*bell(py-926,40)*bell(x,.023)
+      +.0016*bell(py-1035,27)*bell(x,.018)
+      +.0023*bell(py-749,71)*orbit-.0018*bell(py-658,44)*orbit)*easeRange(c,.02,.34);
+  }
   function sculpt(put,x,y,z,px,py,c) {
-    py=Math.max(py,4);
-    const nose=exp(-((x/.012)**2));
-    if (c>.1) {
-      z+=nose*(.021*exp(-(((py-813)/59)**2))+.011*exp(-(((py-750)/92)**2)));
-      z+=.0045*exp(-(((py-929)/53)**2)-((x/.024)**2));
-      z-=.0035*exp(-(((py-659)/38)**2)-(((abs(x)-.033)/.02)**2));
-    }
-    if (py>743 && c>0) px=643+(px-643)*(1-.14*easeRange(py,743,849)*easeRange(abs(x),.036,.064));
-    if (c<0 && py>857) {
-      // 下颌底部延续颈侧的肤色，避免侧光下发色贴到下巴。
-      px=643+135*x;py=1110+39*(1+c);
-    } else if(c<0 && py>397) {
-      px=643+(px-643)*.52;py=306+py*.06;
+    const sourceY=Math.max(3,py);
+    if (c>=0) z=facialDepth(x,z,c,py);
+    // 耳后的发色和下巴底面分别采样，分界线收在后脑，避免 UV 横穿五官。
+    if (c<-.03 && py<721) {
+      px=643+(px-643)*.53;
+      py=239+sourceY*.145;
+    } else {
+      py=sourceY;
+      // 延续原画的眼距，人中和唇角轻微收窄。
+      const width=abs(px-643);
+      const inset=easeRange(py,673,828)*easeRange(width,91,243);
+      px=643+(px-643)*(1+.062*bell(py-924,78)*bell(x,.037)-inset*.224);
+      if (c<0) {
+        const under=easeRange(-c,0,.47);
+        px+=(643+90*x-px)*under;
+        py+=(1108+22*(1+c)-py)*under;
+      }
     }
     put(x,y,z,px,py);
   }
-  lathe(head,face,skull,643,80,sculpt);
-  // 眼睑沿面部弧面合拢，向下闭合比重新睁眼更快。
-  let lid=0;
+  lathe(head,face,skull,643,112,sculpt);
+
+  // 眼睑、睫毛与眼眶共用同一套坐标，闭眼时睑缘沿弧面下落。
   const lids=[];
+  let lid=0;
+  const lash=mat(null,0x482638);
+  // 眼窝上缘和两端的肤色渐隐，避免快速闭眼时出现生硬的贴片边缘。
+  function feather(part,m,n,alpha) {
+    const colors=new T.BufferAttribute(new Float32Array((m+1)*(n+1)*4),4);
+    for(let i=0;i<=n;i++) for(let j=0;j<=m;j++) {
+      colors.setXYZW(i*(m+1)+j,1,1,1,alpha(j/m,i/n));
+    }
+    part.unit.geometry.setAttribute("color",colors);
+  }
+  const lidSkin=mat(portrait,0xb5a9aa,7);
+  lidSkin.vertexColors=lidSkin.transparent=true;
+  lidSkin.depthWrite=false;
+  lidSkin.forceSinglePass=true;
+  lidSkin.emissive.set(0xb3a9b2);
+  lidSkin.specular.set(0x08050b);
+  function onFace(put,px,py,tx,ty,height) {
+    const i=skull.findIndex(r=>r[0]>=py);
+    const a=skull[i-1],b=skull[i],f=(py-a[0])/(b[0]-a[0]);
+    const val=k=>a[k]+f*(b[k]-a[k]);
+    const q=(px-643)/val(5), c=Math.sqrt(1-q*q);
+    const x=val(2)*q;
+    const z=facialDepth(x,val(4)+c*val(3),c,py);
+    put(x,val(1),z+height,tx,ty);
+  }
   for(const side of [-1,1]) {
-    function eyelid(px,py,put,textureY) {
-      const i=skull.findIndex(r=>r[0]>=py);
-      const a=skull[i-1],b=skull[i],v=(py-a[0])/(b[0]-a[0]);
-      const val=k=>a[k]+v*(b[k]-a[k]);
-      const q=(px-643)/val(5);
-      const c=Math.sqrt(1-q*q);
-      sculpt((x,y,z)=>put(x,y,z+.0013,px,textureY),val(2)*q,val(1),val(4)+c*val(3),px,py,c);
+    function eyelid(u,v,put) {
+      const px=643+side*(61+u*176);
+      const curve=sin(PI*u)**.8;
+      const base=683-31*u;
+      const top=base-62*curve;
+      const bottom=base+curve*(-32+65*lid);
+      onFace(put,px,top+(bottom-top)*v,643+(px-643)*.46,538+v*22,.0007+.0011*curve*sin(v*PI));
     }
-    function lidSurface(u,v,put) {
-      const px=643+side*(64+u*155);
-      const curve=sin(PI*u);
-      const top=678-23*u-32*curve;
-      const bottom=top+curve*(8+62*lid);
-      eyelid(px,top+(bottom-top)*v,put,v>.93?651:616+7*v);
+    function lashes(u,v,put) {
+      const px=643+side*(61+u*176);
+      const curve=sin(PI*u)**.8;
+      const py=683-31*u+curve*(-32+65*lid+10*(v-.5));
+      onFace(put,px,py,0,0,.0014+curve*(.001+.002*v));
     }
-    const part=surface(head,face,22,6,lidSurface);
-    part.unit.visible=false;
-    lids.push([part,lidSurface]);
+    for(const [m,fn] of [[lidSkin,eyelid],[lash,lashes]]) {
+      const part=surface(head,m,32,6,fn);
+      if(m===lidSkin) feather(part,32,6,(u,v)=>easeRange(v,0,.25)*easeRange(sin(u*PI),0,.23));
+      part.unit.visible=false;
+      lids.push([part,fn]);
+    }
   }
-  // 颈部埋入领口和下颌，留出转头的余量。
-  lathe(upper,face,[
-    [1030,.412,.039,.039,-.006,52],[1089,.375,.044,.049,-.007,61],
-    [1156,.339,.042,.045,-.004,81],[1196,.303,.046,.047,0,105],
-    [1221,.282,.058,.058,0,120],[1233,.268,.061,.059,0,107]
-  ],643,32);
-  // 侧髻与鬓发，遮住耳后向后脑过渡的接缝。
-  const ink=mat(null,0x242033);
-  for (const side of [-1,1]) {
-    surface(head,face,8,24,(u,v,put)=>{
-      const width=.011*(1-v)**.71+.00024;
-      const x=side*(.080+.007*sin(v*3.4)+.0034*(1-v)*cos(u*PI));
-      put(x,.14-.189*v,.044-v*.035+.016*sin(4*v)+width*(u-.5)*1.85,335+u*32,462+147*v);
-    });
-    bead(head,ink,side*.079,.048,-.018,.011,.041,.029);
-  }
+
+  // 耳垂与坠饰共用挂点。
   const drops=[];
-  for (const side of [-1,1]) {
-    bead(head,skin,side*.078,.069,.004,.01,.024,.012);
+  const jade=mat(null,0xabbed0,48);
+  const frost=mat(null,0xe6f6ff,54);
+  const gold=mat(null,0xe6c9a5,64);
+  for(const side of [-1,1]) {
+    // 耳廓由原画的耳垂、耳轮与鬓角区域取色，随头一起转动。
+    surface(head,face,28,24,(u,v,put)=>{
+      const a=u*2*PI, b=v*PI;
+      const x=.073+.013*sin(b)*cos(a)+.004*cos(b);
+      const z=.013+.014*sin(b)*sin(a)-.006*cos(b);
+      put(side*x,.072+.024*cos(b),z,643+side*(311+29*cos(a)*sin(b)-37*v),735-75*cos(b));
+    });
+    // 从发际线引出两束细鬓发，前后错开，顺着脸侧弯下。
+    for(const near of [0,1]) {
+      surface(head,face,8,32,(u,v,put)=>{
+        const width=(near ? .005 : .01)*(1-v)**.9+.00007;
+        const x=.068+.007*sin(PI*v)-.007*v+.0065*near;
+        const y=.153-(near ? .113 : .159)*v;
+        const z=.046+.017*sin(3.9*v)-.038*v-.014*near;
+        const a=2*PI*u;
+        put(side*(x+width*.42*cos(a)),y,z+width*sin(a),643+side*(287+23*cos(a)),356+v*187);
+      });
+    }
+    // 耳后的头发由头顶向后梳拢，遮住发根与颈部的交界。
+    surface(head,face,24,22,(u,v,put)=>{
+      const a=2*PI*u, r=.027*sin(PI*v)**.65;
+      put(side*(.072-.036*v+r*.68*cos(a)),.156-.141*v,-.027-.034*v+r*1.77*sin(a),
+        643+side*(224+62*sin(a)),243+149*v);
+    });
     const comb=new T.Group();
     head.add(comb);
-    comb.position.set(.086*side,.18,-.014);
+    comb.position.set(.09*side,.175,.013);
     comb.rotation.z=side*-.15;
-    bead(comb,silver,.016*side,.002,0,.041,.00145,.0015);
-    for(let j=0;j<7;j++) {
-      const a=j*2*PI/7;
-      bead(comb,j%2?pearl:silver,.013*cos(a),.013*sin(a),.017,.005,.01,.004).rotation.z=a-PI/2;
+    bead(comb,jade,.012*side,.004,0,.026,.00135,.0015);
+    for(let j=0;j<6;j++) {
+      const a=j*PI/3;
+      const petal=bead(comb,j%2?frost:jade,.009*cos(a),.009*sin(a),.019,.0044,.0095,.0036);
+      petal.rotation.set(.32,.18,a-PI/2);
     }
-    bead(comb,silver,0,0,.02,.006);
-    bead(comb,pearl,side*.024,.007,.004,.005);
-    bead(comb,silver,side*.037,-.016,0,.0008,.021,.0008);
-    bead(comb,pearl,side*.037,-.038,0,.004,.007,.004);
-    bead(comb,silver,side*.024,-.026,-.002,.0008,.031,.0008);
-    bead(comb,pearl,side*.024,-.059,-.002,.005,.009,.005);
+    bead(comb,gold,0,0,.022,.005);
+    bead(comb,pearl,side*.022,.005,.004,.0036);
+    bead(comb,jade,side*.035,-.013,0,.00075,.018,.0008);
+    bead(comb,pearl,side*.035,-.033,0,.0037,.006,.004);
+    bead(comb,jade,side*.024,-.022,-.002,.0007,.027,.0008);
+    bead(comb,frost,side*.024,-.05,-.002,.004,.007,.004);
     const drop=new T.Group();
     head.add(drop);
-    drop.position.set(.086*side,.051,.024);
-    bead(drop,silver,0,-.015,0,.0013,.018,.0013);
+    drop.position.set(.074*side,.056,.019);
+    bead(drop,frost,0,0,0,.004);
+    bead(drop,jade,0,-.015,0,.0009,.016,.0009);
     bead(drop,silver,0,-.028,0,.0046);
-    bead(drop,pearl,0,-.044,0,.007,.012,.007);
+    bead(drop,jade,0,-.044,0,.0067,.011,.0067);
+    bead(drop,frost,0,-.041,.003,.004,.007,.004);
     drops.push(drop);
   }
+  // 脖颈、领口、肩线使用一片连续曲面，没有横穿脖子的材质接缝。
   lathe(upper,satin,[
-    [209,.306,.045,.051,0,28],[230,.277,.101,.069,0,51],
+    [188,.406,.034,.04,-.013,17],[192,.369,.038,.045,-.009,19],
+    [198,.335,.039,.045,-.004,22],[209,.306,.045,.051,0,28],[230,.277,.101,.069,0,51],
     [243,.259,.147,.074,.002,79],[265,.221,.16,.092,.01,94],[289,.188,.147,.107,.023,90],
     [314,.158,.135,.104,.021,84],[341,.126,.116,.083,.009,74],
     [355,.105,.111,.079,0,65],[361,.101,.114,.082,0,66],[391,.049,.11,.083,0,65],
@@ -249,7 +322,7 @@ function buildFigure(T,portrait,silk) {
       shoe.position.y=-.013-shoe.position.z*sin(shot.tilt);
     }
     upper.rotation.set(.1+.087*boost-.095*cast+.018*sin(t*1.73),shot.chest,.016*sin(t*1.04)+shot.lean);
-    head.rotation.set(-.021-.043*boost+.116*cast+.034*sin(t*1.13),shot.gaze-shot.chest,.021*sin(t*1.19+.6)-shot.lean*.4);
+    head.rotation.set(-.042-.086*boost+.085*cast+.025*sin(t*1.13),shot.gaze-shot.chest,.021*sin(t*1.19+.6)-shot.lean*.4);
     drops.forEach((d,i)=>d.rotation.set(.22+boost*.46+.075*sin(t*3+i),0,.13*cos(t*2.9+i*.6)+shot.lean));
     right.update(t,shot,cast);left.update(t,shot,cast);
     skirt.refresh(skirtPoint);
@@ -317,11 +390,11 @@ function buildFigure(T,portrait,silk) {
       if(lead) {
         wrist.set(-.071-.088*bend-.037*lift+.024*float,-.067+.202*lift-.044*bend+.01*tremor+.022*float,
           .195+.137*lift+.043*bend);
-        hand.group.rotation.set(.64-.73*lift+.18*float,1.32-.69*lift,2.52*(1-easeRange(cast,.23,.96))-.08,"YXZ");
+        hand.group.rotation.set(.39-.48*lift+.104*float,1.04-.41*lift,2.9*(1-easeRange(cast,.23,.96))-.08,"YXZ");
         pole.set(-.77,-1,-.5);
       } else {
         wrist.set(.285+.137*lift+.014*tremor+.069*boost+.032*float,-.219+.14*lift+.055*boost,-.079+.196*lift-.095*boost);
-        hand.group.rotation.set(1.04-.44*lift+.122*float,2.27-1.04*lift,-2.13-.32*lift,"YXZ");
+        hand.group.rotation.set(1.02-.42*lift+.112*float,2.11-.88*lift,-2.13-.32*lift,"YXZ");
         pole.set(.16,-.47,-1);
       }
       hand.group.position.copy(wrist);

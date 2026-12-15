@@ -185,8 +185,9 @@ html{overscroll-behavior:none;overflow:hidden}
   background:linear-gradient(155deg,#318fa7db,#10243c,#38698f);box-shadow:0 0 23px #91dfff7a,inset 1px 0 8px #ffdf89ab}
 .home.casting :is(#homeTools,.live-score,.live-shade){visibility:hidden;opacity:0}
 @media(prefers-reduced-motion:no-preference){
+  .home.opening .live-score{animation:none}
   .home:not(.opening) :is(#homeTools,.live-score,.live-shade){
-    animation-fill-mode:backwards;transition:opacity .55s ease .76s,visibility 0s linear .76s}
+    animation-fill-mode:backwards;transition:opacity .55s ease .76s}
   .home.casting:not(.opening) :is(#homeTools,.live-score,.live-shade){
     animation:none;transition:opacity .49s ease,visibility 0s linear .49s}
   .home.casting :is(.tools,#searchPane){pointer-events:none}

@@ -62,8 +62,8 @@ function createStudio(images) {
     const {x,y,orbit,elevation,enter,move,zoom}=shot;
     const frameHeight=Math.min(h*(tall ? .616:h<540 ? .864:.964),w*(tall ? 1.158:1.024));
     const dh=frameHeight*(1-move)+Math.min(h*(tall ? .581:1),w*(tall ? 1.015:.92))*move;
-    const ratio=throttled ? .94:Math.max(1.26,density);
-    const size=Math.min(throttled ? 864:1200,Math.max(416,Math.ceil(frameHeight*ratio/32)*32));
+    const ratio=throttled ? 1.16:Math.max(1.34,density);
+    const size=Math.min(throttled ? 960:1200,Math.max(416,Math.ceil(frameHeight*ratio/32)*32));
     if (size!==previousSize) {
       renderer.setSize(Math.round(size*aspect),size,false);
       previousSize=size;
