@@ -173,7 +173,7 @@ function createFlight(canvas) {
     const {tip,hilt,tail}=points;
     const length=Math.hypot(tip.x-hilt.x,tip.y-hilt.y);
     const width=length*.048;
-    const power=.83-.55*shot.move;
+    const power=(.83-.55*shot.move)*(1-easeRange(shot.close,.22,.67));
     ctx.save();
     ctx.translate(hilt.x,hilt.y);
     ctx.rotate(Math.atan2(tip.y-hilt.y,tip.x-hilt.x));
@@ -268,7 +268,7 @@ function createFlight(canvas) {
     const magic=easeRange(strength,.55,.96);
     travel+=dt*(.97+shot.boost*1.65)*(1-shot.move*.85);
     ctx.clearRect(0,0,w,h);
-    const zoom=1.057+.065*shot.boost+.086*(1-shot.enter);
+    const zoom=1.057+.065*shot.boost+.086*(1-shot.enter)+.16*shot.close;
     const shift=tall?0:(.205+.142*Math.sin(shot.orbit))*w;
     vista.style.transform="translate3d("+shift+"px,"+(-62*shot.lift)+"%,0) scale("+zoom+")";
     heavens(t);
@@ -277,7 +277,7 @@ function createFlight(canvas) {
     const origin=anchors?.palm || {x:shot.x,y:shot.y-.13*edge};
     if (magic>0) spell.backdrop(ctx,w,h,t,magic,tall,origin);
     if (anchors) {
-      wake(anchors,t,shot);
+      if(shot.close<.67) wake(anchors,t,shot);
     } else if(images.glider.naturalWidth && (studio.unavailable || (images.robe.complete && images.portrait.complete))) {
       const dh=Math.min(tall?h*.51:h*.758,w*(tall ? .78:.623))*(.22+.78*shot.enter);
       ctx.globalAlpha=1;

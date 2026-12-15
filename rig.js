@@ -59,18 +59,22 @@ function createStudio(images) {
     if (unavailable || !images.robe.naturalWidth || !images.portrait.naturalWidth) return;
     if(!scene) setup();
     if(!scene) return;
-    const {x,y,orbit,elevation,enter,move,zoom}=shot;
+    const {x,y,orbit,elevation,enter,move,zoom,close}=shot;
     const frameHeight=Math.min(h*(tall ? .616:h<540 ? .864:.964),w*(tall ? 1.158:1.024));
-    const dh=frameHeight*(1-move)+Math.min(h*(tall ? .581:1),w*(tall ? 1.015:.92))*move;
+    const dh=frameHeight*(1-move)+close*(tall ? 0:Math.max(0,h*1.16-frameHeight))+Math.min(h*(tall ? .581:1),w*(tall ? 1.015:.92))*move;
     const ratio=throttled ? 1.16:Math.max(1.34,density);
     const size=Math.min(throttled ? 960:1200,Math.max(416,Math.ceil(frameHeight*ratio/32)*32));
     if (size!==previousSize) {
       renderer.setSize(Math.round(size*aspect),size,false);
       previousSize=size;
     }
-    const radius=4.52/zoom+12.15*(1-enter)**2+.235*Math.cos(orbit)**2;
-    camera.position.set(radius*Math.sin(orbit),.812+radius*elevation,radius*Math.cos(orbit));
-    camera.lookAt(0,.812,0);
+    // 长焦推近，焦点从腰际移向锁骨，沿用同一台相机的透视关系。
+    const radius=4.52/zoom+12.15*(1-enter)**2+.235*Math.cos(orbit)**2-.72*close;
+    const target=.812+.562*close;
+    camera.fov=27-13.8*close;
+    camera.updateProjectionMatrix();
+    camera.position.set(radius*Math.sin(orbit),target+radius*elevation,radius*Math.cos(orbit));
+    camera.lookAt(0,target,0);
     camera.rotateZ(shot.bank);
     model.rotation.set(.024*shot.boost,0,shot.lean*.85);
     body.animate(t,shot,cast);
@@ -101,6 +105,10 @@ function createStudio(images) {
     canvas.style.transform="translate3d("+(x-dh*aspect/2)+"px,"+(y-dh/2)+"px,0)";
     canvas.style.width=dh*aspect+"px";
     canvas.style.height=dh+"px";
+    // 竖屏给歌单保留底部空间，半身跟拍时使衣摆渐隐在云层内。
+    const veil=tall && close>0;
+    canvas.classList.toggle("mist-edge",veil);
+    if(veil) canvas.style.setProperty("--mist-depth",28*easeRange(close,0,.18)+"%");
     return anchors;
   }
   function release() {

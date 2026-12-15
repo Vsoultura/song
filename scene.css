@@ -202,3 +202,4 @@ html{overscroll-behavior:none;overflow:hidden}
   .home .live-art{mask-image:none}
 }
 #immortal{position:absolute;top:0;left:0;pointer-events:none;transform-origin:top left}
+#immortal.mist-edge{mask-image:linear-gradient(#000 calc(100% - var(--mist-depth)),#000b calc(100% - var(--mist-depth)/2),transparent)}
