@@ -91,7 +91,7 @@ function createSpell() {
       if (age>=cycle) move(1);
     }
   }
-  function backdrop(ctx,w,h,t,k,tall) {
+  function backdrop(ctx,w,h,t,k,tall,origin) {
     const size=Math.min(h*(tall ? .245:.436),w*.423);
     ctx.save();
     ctx.globalCompositeOperation="source-over";
@@ -135,9 +135,9 @@ function createSpell() {
     }
     ctx.restore();
 
-    // 由指尖朝视野外飞出。近镜头的飞剑更快，带出细长冰蓝尾迹。
+    // 由掌心朝视野外飞出。近镜头的飞剑更快，带出细长冰蓝尾迹。
     ctx.save();
-    ctx.translate(w/2,h*(tall ? .123:.216));
+    ctx.translate(origin.x,origin.y);
     ctx.globalCompositeOperation="lighter";
     for (let i=0;i<96;i++) {
       const f=(i*.617+t*(.166+i%5*.024))%1;
@@ -154,7 +154,7 @@ function createSpell() {
     ctx.restore();
   }
 
-  function foreground(ctx,w,h,t,k,tall) {
+  function foreground(ctx,w,h,t,k,tall,origin) {
     if (k<=0) return;
     const rows=perPage/2;
     const inset=tall ? w*.012:Math.max(41,w*.035);
@@ -177,8 +177,8 @@ function createSpell() {
       const bend=(row+.5)/rows-.5;
       const bob=calm ? 0:Math.sin(1.62*t+i*.8);
       const target=w*.5-inset-length*.5-(tall?0:.042*w*bend*bend*4);
-      const x=w*.5+side*target*reveal;
-      const y=h*(tall ? .172:.27)*(1-reveal)+(top+space*(row+.5+.035*bob))*reveal;
+      const x=origin.x*(1-reveal)+(w*.5+side*target)*reveal;
+      const y=origin.y*(1-reveal)+(top+space*(row+.5+.035*bob))*reveal;
       const size=length*(.17+.83*reveal);
       const angle=side*(tall ? 0:.26*bend+.012*bob);
       ctx.save();

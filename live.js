@@ -1,6 +1,6 @@
 "use strict";
 
-// 首页在右侧播放搜索结果。#live 始终全屏播放完整曲库。
+// 首页在左侧滚动显示搜索结果。#live 始终全屏播放完整曲库。
 const liveShow = (() => {
   const root = document.documentElement;
   const view = $("#broadcast");
