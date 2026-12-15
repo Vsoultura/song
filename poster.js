@@ -1,16 +1,13 @@
 "use strict";
 
-// 在浏览器里绘制，不向外部服务发送收藏、演唱记录或昵称。
+// 海报只使用当前曲库或本轮抽签结果，在本机绘制。
 async function poster(source) {
-  const labels = {sung:"本场已唱",queue:"待唱歌单",favorites:"我的收藏"};
-  const keys = Object.keys(labels).filter(key=>state[key].length);
-  if (!keys.length) {
-    show("歌单海报",`<p>先收藏或点一首歌，就可以把歌单做成海报。</p>
-      ${action("all","去选歌","music","primary pill")}`,true);
-    return;
-  }
+  const labels = {scope:search.value.trim()?"搜索结果":"全部歌曲",drawn:"本轮抽签"};
+  const lists = {scope:currentList().map(song=>song.title),drawn:state.drawn};
+  const keys = Object.keys(labels).filter(key=>lists[key].length);
+  if (!keys.length) return noCandidates();
   const selected = source || keys[0];
-  const names = state[selected].slice();
+  const names = lists[selected].slice();
   show("歌单海报",`<div class="sources">${keys.map(key=>
     action("posterSource",labels[key],"",key===selected?"active":"",key)).join("")}</div>
     <div id="print" role="status">正在绘制海报…</div>`,true);
@@ -101,6 +98,6 @@ async function poster(source) {
     download.textContent = "保存海报";
     preview.replaceChildren(img,download);
   } catch {
-    preview.textContent="当前浏览器暂时无法绘制海报，可以在点歌队列中复制本场歌单。";
+    preview.textContent="当前浏览器暂时无法绘制海报，请换一个浏览器重试。";
   }
 }

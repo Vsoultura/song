@@ -96,7 +96,7 @@ const drawModes = {
   random:"随机一曲", roll:"喊停抽歌", wheel:"命运转盘", cards:"九宫格翻牌", box:"唱法盲盒"
 };
 function startDraw(mode, restart = false) {
-  const pool = available(currentList(),state);
+  const pool = currentList();
   if (!pool.length) return noCandidates();
   if (restart) {
     const scope = new Set(pool.map(s => s.title));
@@ -105,7 +105,7 @@ function startDraw(mode, restart = false) {
   }
   const choices = pool.filter(s => !state.drawn.includes(s.title));
   if (!choices.length) {
-    show("本轮已抽完",`<p>当前可选的歌都抽过了，再开一轮仍会避开待唱和已唱。</p>
+    show("本轮已抽完",`<p>当前范围的歌曲都抽过了，再开一轮吧。</p>
       ${action("restart","再开一轮","shuffle","pill primary",mode)}`,true);
     return;
   }
@@ -196,9 +196,8 @@ function celebrate(song, opts) {
       ${extra ? `<div class="reward">${escapeHTML(extra)}</div>` : icon("flower")}
     </div>`,
     `<div class="choices">${action(opts.again,opts.againLabel || "再来一曲","shuffle")}
-    ${action("add","加入队列","plus","pill primary",song.id)}</div>
-    ${action("copy",opts.copy ? "复制歌签" : "复制点歌口令","copy","link",song.id)}`,"revealed");
-  if (opts.challenge) panel.querySelector('[data-action="add"]').dataset.challenge = opts.challenge;
+    ${action("finish","返回歌单","music","pill primary")}</div>
+    ${action("copy",opts.copy ? "复制歌签" : "复制歌名","copy","link",song.id)}`,"revealed");
   active.copy = opts.copy;
   chime(0,true);
 }

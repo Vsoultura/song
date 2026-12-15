@@ -1,6 +1,6 @@
 "use strict";
 
-// 直播页独立于主页的筛选、点歌和抽签状态，#live 也可作为直播软件的浏览器源。
+// 首页在右侧播放搜索结果。#live 始终全屏播放完整曲库。
 const liveShow = (() => {
   const root = document.documentElement;
   const view = $("#broadcast");
@@ -8,8 +8,8 @@ const liveShow = (() => {
   const track = $("#liveTrack");
   const back = $("#leaveLive");
   const normalTitle = document.title;
-  let running = false, paused = false, scrollFrame = 0, lastTime = 0;
-  let savedY = 0, previousFocus, gesture;
+  let running = false, paused = false, lastTime = 0;
+  let gesture;
   let shownHeight = 0, columns = 0, rowHeight = 0, offset = 0, loopLength = 0;
   let rows = [], glowing = [];
   const effects = createLake($("#lakeLight"));
@@ -22,18 +22,29 @@ const liveShow = (() => {
       </div>`).join("")}</div>`;
   }
 
-  function layout() {
+  function layout(reset = false) {
     if (!running) return;
+    const list = root.classList.contains("live") ? songs : currentList();
     const nextColumns = parseInt(getComputedStyle(score).getPropertyValue("--columns"),10);
     // 横竖屏切换时，尽量让原画面中央的歌曲留在视野内。
-    const focus = rowHeight ? (offset + shownHeight/2) / rowHeight * columns : null;
+    const focus = !reset && loopLength ? (offset + shownHeight/2) / rowHeight * columns : null;
     columns = nextColumns;
     shownHeight = score.clientHeight;
-    const shown = Math.min(12,Math.max(5,Math.round(score.clientHeight / Math.max(51,score.clientWidth/columns*.24))));
-    const height = Math.round(score.clientHeight / shown);
+    const shown = Math.min(12,Math.max(5,Math.round(shownHeight / Math.max(51,score.clientWidth/columns*.24))));
+    const height = Math.floor(shownHeight / shown);
     score.style.setProperty("--staff",height+"px");
     const batches = [];
-    for (let i=0;i<songs.length;i+=columns) batches.push(makeRow(songs.slice(i,i+columns)));
+    for (let i=0;i<list.length;i+=columns) batches.push(makeRow(list.slice(i,i+columns)));
+    const fits = batches.length <= shown;
+    score.classList.toggle("still", fits);
+    rows = [];
+    glowing = [];
+    if (fits) {
+      offset = loopLength = 0;
+      track.style.transform = "none";
+      track.innerHTML = batches.join("") || '<p class="no-match">没有找到这首歌</p>';
+      return;
+    }
     track.innerHTML = `<div class="live-page">${batches.join("")}</div>`;
     const page = track.firstElementChild;
     loopLength = page.offsetHeight;
@@ -47,12 +58,10 @@ const liveShow = (() => {
       track.append(copy);
     }
     rows = [...track.querySelectorAll(".live-row")];
-    glowing = [];
     // 首次进入时让第一排在淡出区下方停留足够的阅读时间。
     offset = focus == null ? -rowHeight*1.65 : (focus/columns-shown/2)*rowHeight;
     if (offset >= loopLength) offset %= loopLength;
     if (offset < -rowHeight*1.65) offset += loopLength;
-    effects.resize();
     paint();
   }
 
@@ -76,64 +85,50 @@ const liveShow = (() => {
     if (!running) return;
     const elapsed = Math.max(0,Math.min(90,time-lastTime));
     lastTime = time;
-    if (!document.hidden && !paused && !gesture && loopLength) {
+    if (!document.hidden && !paused && !gesture && loopLength && !panel.open && !root.classList.contains("menu-open") && !root.classList.contains("opening")) {
       offset = (offset + elapsed*rowHeight*state.pace/2650)%loopLength;
       paint();
     }
     if (!reducedMotion.matches && !document.hidden) effects.draw(time);
-    scrollFrame = requestAnimationFrame(step);
+    requestAnimationFrame(step);
   }
 
-  function enter() {
-    if (running) return;
+  function start() {
+    const pure = location.hash === "#live";
+    if (running && root.classList.contains("live") === pure) return;
     if (panel.open) panel.close();
-    previousFocus = document.activeElement;
-    savedY = window.scrollY;
-    hideSpeeds();
+    if (running) petals.close();
     $("#toast").hidden = true;
-    running = true;
-    paused = false;
-    rowHeight = 0;
-    root.classList.add("live");
-    document.title = normalTitle+" · 直播滚动";
-    view.focus({preventScroll:true});
-    layout();
-    lastTime = performance.now();
-    scrollFrame = requestAnimationFrame(step);
-  }
-
-  function exit() {
-    if (!running) return;
-    running = false;
-    cancelAnimationFrame(scrollFrame);
+    root.classList.toggle("live",pure);
+    root.classList.toggle("home",!pure);
+    if (pure) root.classList.remove("opening");
+    document.title = normalTitle + (pure ? " · 直播滚动" : "");
     gesture = null;
-    rows = [];
-    glowing = [];
-    track.replaceChildren();
-    effects.release();
-    root.classList.remove("live");
-    document.title = normalTitle;
-    window.scrollTo(0,savedY);
-    if (previousFocus?.isConnected) previousFocus.focus({preventScroll:true});
-    updatePosition();
+    paused = false;
+    if (!running) {
+      running = true;
+      lastTime = performance.now();
+      requestAnimationFrame(step);
+    }
+    effects.resize();
+    layout(true);
+    if (!root.classList.contains("opening")) view.focus({preventScroll:true});
   }
 
   function syncRoute() {
-    if (location.hash === "#live") enter();
-    else exit();
+    if (location.hash === "#live" || running) start();
   }
 
   function open() {
-    if (running) return;
     history.pushState({liveFromHome:true},"","#live");
-    enter();
+    start();
   }
 
   function leave() {
     if (history.state?.liveFromHome) history.back();
     else {
       history.replaceState(null,"",location.href.split("#")[0]);
-      exit();
+      start();
     }
   }
 
@@ -169,27 +164,31 @@ const liveShow = (() => {
     scrub(e.deltaY * (e.deltaMode===1 ? 18 : e.deltaMode===2 ? score.clientHeight : 1));
   },{passive:false});
   window.addEventListener("keydown",e=>{
-    if (!running || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key==="Escape") {
+    if (!running || panel.open || root.classList.contains("opening") || root.classList.contains("menu-open")
+        || e.target.matches("input,textarea") || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key==="Escape" && root.classList.contains("live")) {
       e.preventDefault();
       if (!e.repeat) leave();
-    } else if (e.key===" ") {
+    } else if (e.key===" " && !e.target.closest("button")) {
       e.preventDefault();
       if (!e.repeat) paused = !paused;
     } else if (e.key==="ArrowUp" || e.key==="ArrowDown") {
       e.preventDefault();
       state.pace = Math.max(.5,Math.min(2,state.pace*(e.key==="ArrowUp"?2:.5)));
-      updatePace();
       save();
-      $("#toast").hidden = true;
+      if (!root.classList.contains("live")) toast("滚动速度 × " + state.pace);
     } else if (e.key.toLowerCase()==="f" && !e.repeat && document.fullscreenEnabled) {
       fullscreen();
     }
   });
-  window.addEventListener("resize",layout);
+  window.addEventListener("resize",()=>{
+    if (!running) return;
+    effects.resize();
+    layout();
+  });
   window.addEventListener("hashchange",syncRoute);
   window.addEventListener("popstate",syncRoute);
   reducedMotion.addEventListener("change",()=>{if (running) effects.resize();});
   syncRoute();
-  return {open};
+  return {open, start, refresh:()=>layout(true)};
 })();

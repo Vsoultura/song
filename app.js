@@ -2,19 +2,15 @@
 
 const $ = selector => document.querySelector(selector);
 const songs = parseSongs(SONGBOOK);
-const byName = new Map(songs.map(song => [song.title, song]));
 const panel = $("#panel");
 const search = $("#search");
-const grid = $("#songs");
-const toolbar = $(".toolbar");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const storageKey = "tingyue:" + location.pathname.replace(/index\.html$/, "") + ":v1";
+const storageKey = "yangyang:" + location.pathname.replace(/index\.html$/, "") + ":scene";
 let stored;
 try {
   stored = JSON.parse(localStorage.getItem(storageKey));
 } catch { /* 隐私浏览模式下仍可在当前页面使用。 */ }
 const state = restoreSession(stored, songs);
-let favoritesOnly = false;
 let toastTimer;
 
 let storageWarning = false;
@@ -51,81 +47,13 @@ function save() {
 }
 
 function currentList() {
-  const base = favoritesOnly ? songs.filter(s => state.favorites.includes(s.title)) : songs;
-  return searchSongs(base, search.value);
+  return searchSongs(songs, search.value);
 }
-
-function favoriteButton(song) {
-  const on = state.favorites.includes(song.title);
-  return iconButton("favorite", (on ? "取消收藏" : "收藏") + songName(song), "heart", song.id, on ? "active" : "");
-}
-
-function songCard(song) {
-  const name = songName(song);
-  const pending = state.queue.includes(song.title);
-  const done = state.sung.includes(song.title);
-  const queueButton = pending || done
-    ? iconButton("queue", (pending ? "待唱" : "已唱") + name + "，查看队列", "check", song.id, done ? "sung" : "active")
-    : iconButton("add", "加入点歌队列 " + name, "plus", song.id);
-  return `<div class="song" id="song-${song.id}">
-    <button class="title" data-action="detail" data-id="${song.id}">
-      <span class="num">${song.number}</span><span class="name ${song.title.length > 5 ? "long" : ""}">${name}</span>
-    </button>${favoriteButton(song)}${queueButton}
-  </div>`;
-}
-
-function render() {
-  const list = currentList();
-  $("#all").setAttribute("aria-pressed", !favoritesOnly);
-  $("#likes").setAttribute("aria-pressed", favoritesOnly);
-  $("#total").textContent = songs.length;
-  $("#queueCount").textContent = state.queue.length;
-  $('[data-action="clear"]').hidden = !search.value;
-  $("#results").textContent = `共 ${list.length} 首${favoritesOnly ? "收藏" : "歌曲"}`;
-  grid.innerHTML = list.map(songCard).join("") || `<div class="empty">${icon(search.value ? "search" : "heart")}
-      ${search.value ? "没有找到匹配的歌曲" : "轻点歌名旁的爱心，把喜欢的歌收在这里。"}<br>
-      ${search.value ? action("clear", "清空搜索", "", "") : action("all", "浏览全部歌曲", "", "")}
-    </div>`;
-  updatePosition();
-}
-
-function refreshSong(song) {
-  const old = $("#song-" + song.id);
-  const focused = old?.contains(document.activeElement) && document.activeElement.dataset.action;
-  if (favoritesOnly && !state.favorites.includes(song.title)) render();
-  else if (old) old.outerHTML = songCard(song);
-  if (focused) {
-    const card = $("#song-" + song.id);
-    (card?.querySelector(`[data-action="${focused}"]`) || card?.querySelector(".title") || $("#likes")).focus({preventScroll:true});
-  }
-  $("#queueCount").textContent = state.queue.length;
-  save();
-}
-
-function removeFrom(key, title) {
-  state[key] = state[key].filter(item => item !== title);
-}
-
-function add(song, challenge = "") {
-  if (state.queue.includes(song.title)) return;
-  removeFrom("sung", song.title);
-  if (challenge) state.challenges[song.title] = challenge;
-  else delete state.challenges[song.title];
-  state.queue.push(song.title);
-  refreshSong(song);
-}
-
-function filterChanged() {
-  const pinned = toolbar.getBoundingClientRect().top <= 0;
-  render();
-  if (pinned) window.scrollTo(0, listTop());
-}
-search.addEventListener("input", filterChanged);
 
 function show(title, html, back = false, mode = "") {
   stopStage();
   panel.className = mode;
-  hideSpeeds();
+  petals.close();
   const message = $("#toast");
   message.hidden = true;
   document.body.append(message);
@@ -139,7 +67,10 @@ function show(title, html, back = false, mode = "") {
 }
 
 panel.addEventListener("close", () => {
-  if (!panel.open) stopStage();
+  if (!panel.open) {
+    stopStage();
+    if (document.documentElement.matches(".home:not(.menu-open)")) $("#broadcast").focus({preventScroll:true});
+  }
   if (panel.contains($("#toast"))) document.body.append($("#toast"));
 });
 panel.addEventListener("click", event => {
@@ -148,20 +79,6 @@ panel.addEventListener("click", event => {
   if (event.clientX < rect.left || event.clientX > rect.right ||
       event.clientY < rect.top || event.clientY > rect.bottom) panel.close();
 });
-
-function detail(song) {
-  const queued = state.queue.includes(song.title);
-  const done = state.sung.includes(song.title);
-  show("点歌", `<div class="spotlight">
-      <span class="num">—　${song.number}　—</span>
-      <h3>${songName(song)}</h3>
-    </div>
-    <div class="choices">
-      ${action("copy", "复制点歌口令", "copy", "glass pill", song.id)}
-      ${queued ? action("queue", "查看队列", "queue", "primary pill") :
-        action("add", done ? "再唱一次" : "加入队列", "plus", "primary pill", song.id)}
-    </div>`);
-}
 
 async function copyText(content) {
   try {
@@ -173,50 +90,25 @@ async function copyText(content) {
   }
 }
 
-function queueView() {
-  const rows = (names, done) => names.map((title, i) => {
-    const song = byName.get(title);
-    return `<div class="row"><span class="num">${i + 1}</span><span class="row-name">${songName(song)}${state.challenges[title] ? `<small>${escapeHTML(state.challenges[title])}</small>` : ""}</span>
-      <div class="row-actions">${done ? action("restore", "回到待唱", "", "small", song.id) :
-        (i ? iconButton("promote", "置顶", "up", song.id) : "") +
-        action("sung", "唱完", "check", "small", song.id) + iconButton("remove", "移出队列", "close", song.id)}
-      </div></div>`;
-  }).join("");
-  show("点歌队列", `<p>仅保存在本机浏览器，可复制歌单分享。</p>
-    <h3 class="sub">待唱 · ${state.queue.length}</h3>
-    ${rows(state.queue, false) || '<p class="no-queue">轻点歌曲右侧的 ＋ 加入队列</p>'}
-    ${state.sung.length ? `<h3 class="sub">本场已唱 · ${state.sung.length}</h3>${rows(state.sung, true)}` : ""}
-    <div class="choices">
-      ${state.queue.length || state.sung.length ? action("copyList", "复制本场", "copy") : ""}
-      ${state.sung.length || state.queue.length ? action("poster", "生成海报", "art") : ""}
-      ${state.sung.length || state.drawn.length || state.queue.length ? action("reset", "开始新场", "", "glass pill") : ""}
-    </div>`);
-}
-
-
 function noCandidates() {
-  if (!currentList().length) {
-    show("暂无可抽曲目", `<p>当前列表为空，切换到全部歌曲再试。</p>${action("all", "浏览全部歌曲", "music", "primary pill")}`);
-  } else {
-    show("暂无可抽曲目", `<p>当前列表中的歌都在待唱或已唱里了。可以换个筛选条件，或在队列里开始新场。</p>${action("queue", "查看队列", "queue", "primary pill")}`);
-  }
+  show("暂无可抽曲目", `<p>当前搜索没有匹配的歌。</p>${action("all","清空搜索","search","primary pill")}`,true);
 }
 
 function trio() {
-  const choices = sample(available(currentList(), state), 3);
+  const choices = sample(currentList(), 3);
   if (choices.length < 3) {
-    show("弹幕三选一", "<p>需要至少 3 首未排队、未唱的歌，请扩大搜索范围或调整队列。</p>", true);
+    show("弹幕三选一", "<p>请扩大搜索范围，至少需要三首歌。</p>", true);
     return;
   }
-  show("弹幕三选一", `<p>请观众在弹幕发 1、2 或 3，点击获胜歌曲加入队列。</p>
+  show("弹幕三选一", `<p>请观众在弹幕发 1、2 或 3，点击歌曲揭晓结果。</p>
     <div class="trio">${choices.map((song, i) =>
-      action("add", `<b>${i+1}</b>${songName(song)}`, "", "candidate", song.id)).join("")}</div>
+      action("choose", `<b>${i+1}</b>${songName(song)}`, "", "candidate", song.id)).join("")}</div>
     ${action("trio", "换一组", "shuffle")}`, true);
 }
 
 let flowerChar = "";
 function flower() {
-  const pool = available(currentList(), state);
+  const pool = currentList();
   if (!pool.length) return noCandidates();
   const counts = new Map();
   for (const song of pool) {
@@ -232,7 +124,7 @@ function flower() {
     <p id="wordError" role="status"></p>`, true);
 }
 function drawFlower(char) {
-  const matches = available(currentList(), state).filter(s => s.title.includes(char));
+  const matches = currentList().filter(s => s.title.includes(char));
   if (!char || !matches.length) {
     $("#wordError").textContent = "当前没有匹配的歌，换个字试试";
     return;
@@ -246,7 +138,7 @@ panel.addEventListener("submit", event => {
 });
 
 function guess() {
-  const options = available(currentList(), state).filter(song => song.initials && song.title.length >= 2);
+  const options = currentList().filter(song => song.initials && song.title.length >= 2);
   if (!options.length) {
     show("猜歌名", "<p>需要至少一首标注拼音且歌名不少于两个字的可选曲目。</p>", true);
     return;
@@ -261,42 +153,15 @@ function guess() {
 
 function help() {
   show("使用说明", `<div class="help">
-    <h3>观众点歌</h3><p>搜歌名、全拼、首字母或编号，如“大鱼”、“dayu”、“dy”或“011”。点歌名复制口令，发到直播间。爱心用于本机收藏。</p>
-    <h3>唱见排歌</h3><p>按 ＋ 加入本机队列，可以置顶、移出、标记唱完或复制本场歌单。观众的操作不会自动同步过来。</p>
-    <h3>随机与互动</h3><p>只从当前搜索或收藏范围选歌，跳过待唱和已唱。随机一曲、喊停、转盘、翻牌和盲盒共享抽签记录。抽取时按空格可定格或跳过，右上角可开关音效。弹幕投票由唱见手动确认结果。</p>
-    <h3>直播滚动</h3><p>进入后循环展示全部歌曲。点击画面或按空格暂停、继续，滑动或滚轮可调整位置。用上下方向键调速，按 Esc 返回。直播软件可直接打开<a href="#live">直播页</a>。</p>
-    <h3>快捷键</h3><p>空格 开启直播滚动　/ 搜索　R 随机　Q 队列　Esc 关闭</p>
-  </div>`);
+    <h3>月下歌单</h3><p>点击画面或按空格暂停、继续。滚轮和拖动可浏览，↑ 加速，↓ 减速。按 F 切换全屏。</p>
+    <h3>搜索</h3><p>按 / 搜歌名、拼音、首字母或编号。搜索会限制抽歌范围，关闭搜索恢复完整歌单。</p>
+    <h3>十二花令</h3><p>悬停或点开右上角玩法。随机一曲、喊停抽歌、命运转盘、九宫翻牌和唱法盲盒共享去重记录。本轮抽过三首即可解锁隐藏曲目。</p>
+    <h3>直播</h3><p>按 R 随机一曲，抽取时按空格定格或跳过。弹幕投票由主播手动选出结果。用右上角的展开图标或<a href="#live">直播直达链接</a>进入纯净全屏歌单。</p>
+    </div>`,true);
 }
 
-const paceMenu = $("#speedList");
-function listTop() {
-  return Math.round($(".hero").getBoundingClientRect().bottom + window.scrollY);
-}
-
-function updatePosition() {
-  const pinned = window.scrollY >= listTop() - 1;
-  toolbar.classList.toggle("stuck", pinned);
-  $(".floating").hidden = !pinned;
-}
-window.addEventListener("scroll", updatePosition, {passive:true});
-
-function hideSpeeds() {
-  paceMenu.hidden = true;
-  $("#speed").setAttribute("aria-expanded", "false");
-}
-
-window.addEventListener("resize", updatePosition);
-
-const full = $('[data-action="fullscreen"]');
-full.hidden = !document.fullscreenEnabled;
-document.addEventListener("fullscreenchange", () => {
-  const active = !!document.fullscreenElement;
-  full.innerHTML = icon(active ? "exit" : "full");
-  full.title = active ? "退出全屏" : "全屏";
-  full.setAttribute("aria-label", full.title);
-});
 async function fullscreen() {
+  if (!document.fullscreenEnabled) return;
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
     else await document.documentElement.requestFullscreen();
@@ -305,32 +170,8 @@ async function fullscreen() {
   }
 }
 
-function updatePace() {
-  for (const option of paceMenu.children) {
-    option.setAttribute("aria-pressed", Number(option.dataset.value) === state.pace);
-  }
-  $("#speed").title = `滚动速度 ${state.pace}×`;
-}
-
-function editQueue(key, song) {
-  const title = song.title;
-  removeFrom("queue", title);
-  if (key === "remove") delete state.challenges[title];
-  if (key === "promote") state.queue.unshift(title);
-  if (key === "sung") state.sung.push(title);
-  if (key === "restore") {
-    removeFrom("sung", title);
-    state.queue.push(title);
-  }
-  refreshSong(song);
-  const position = panel.scrollTop;
-  queueView();
-  panel.scrollTop = position;
-}
-
 document.addEventListener("click", event => {
   const button = event.target.closest("button[data-action]");
-  if (!event.target.closest(".scroll")) hideSpeeds();
   if (!button) return;
   const {action: key, id, value} = button.dataset;
   const song = songs[Number(id) - 1];
@@ -338,58 +179,10 @@ document.addEventListener("click", event => {
   switch (key) {
     case "close": panel.close(); break;
     case "help": help(); break;
-    case "fullscreen": fullscreen(); break;
-    case "top":
-      window.scrollTo({top:0, behavior:reducedMotion.matches ? "instant" : "smooth"});
-      break;
-    case "all":
-    case "likes":
-      if (panel.open) panel.close();
-      favoritesOnly = key === "likes";
-      search.value = "";
-      filterChanged();
-      break;
-    case "clear":
-      search.value = "";
-      filterChanged();
-      search.focus({preventScroll:true});
-      break;
-    case "favorite":
-      if (state.favorites.includes(song.title)) removeFrom("favorites", song.title);
-      else state.favorites.push(song.title);
-      refreshSong(song);
-      break;
-    case "detail": detail(song); break;
-    case "copy": copyText("点歌《" + song.title + "》"); break;
-    case "add":
-      add(song, button.dataset.challenge);
-      if (panel.open) panel.close();
-      toast(`《${song.title}》已加入队列 · 第 ${state.queue.length} 首`);
-      break;
-    case "queue": queueView(); break;
-    case "promote":
-    case "remove":
-    case "restore":
-    case "sung": editQueue(key, song); break;
-    case "copyList":
-      copyText([["待唱", state.queue], ["已唱", state.sung]]
-        .filter(([, list]) => list.length)
-        .map(([name, list]) => name + "\n" + list.map((t,i) => `${i+1}. ${t}${state.challenges[t] ? " · " + state.challenges[t] : ""}`).join("\n")).join("\n\n"));
-      break;
-    case "reset":
-      show("开始新场", `<p>将清空待唱、已唱和随机抽签记录，保留收藏。</p>
-        <div class="choices">${action("queue", "取消") + action("confirmReset", "确认清空", "", "pill primary")}</div>`);
-      break;
-    case "confirmReset":
-      state.queue = [];
-      state.sung = [];
-      state.drawn = [];
-      state.challenges = {};
-      save();
-      render();
-      panel.close();
-      toast("已开始新场");
-      break;
+    case "all": panel.close(); resetSearch(); break;
+    case "choose": celebrate(song, {title:"弹幕三选一",again:"trio",againLabel:"下一组"}); break;
+    case "copy": copyText(song.title); break;
+    case "finish": panel.close(); break;
     case "trio": trio(); break;
     case "flower": flower(); break;
     case "word": drawFlower(value); break;
@@ -400,57 +193,5 @@ document.addEventListener("click", event => {
       button.disabled = true;
       break;
     case "reveal": celebrate(song, {title:"谜底揭晓", again:"guess"}); break;
-    case "scroll":
-      hideSpeeds();
-      liveShow.open();
-      break;
-    case "speed":
-      paceMenu.hidden = !paceMenu.hidden;
-      button.setAttribute("aria-expanded", !paceMenu.hidden);
-      break;
-    case "pace":
-      state.pace = Number(value);
-      updatePace();
-      hideSpeeds();
-      save();
-      break;
   }
 });
-
-document.addEventListener("keydown", event => {
-  if (document.documentElement.classList.contains("live") || panel.open || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
-  if (event.key === "Escape") {
-    hideSpeeds();
-    if (event.target === search) search.blur();
-    return;
-  }
-  if (event.target === search) {
-    if (event.key === "Enter") {
-      search.blur();
-      const list = currentList();
-      if (list.length === 1) detail(list[0]);
-    }
-    return;
-  }
-  if (event.key === "/") {
-    event.preventDefault();
-    search.focus({preventScroll:true});
-    search.select();
-  }
-  if (event.key === " " && !event.target.closest("button")) {
-    event.preventDefault();
-    if (!event.repeat) liveShow.open();
-  }
-  if (!event.repeat && event.key.toLowerCase() === "r") startDraw("random");
-  if (!event.repeat && event.key.toLowerCase() === "q") queueView();
-});
-
-if (!reducedMotion.matches) {
-  for (let i = 0; i < 17; i++) {
-    const petal = document.createElement("i");
-    petal.style.cssText = `--x:${Math.random()*112}%;--w:${4+Math.random()*10}px;--time:${11+Math.random()*10}s;--start:-${Math.random()*21}s`;
-    $("#petals").append(petal);
-  }
-}
-updatePace();
-render();

@@ -1,6 +1,6 @@
 "use strict";
 
-// 编号只用于展示。重新排歌后，已有的收藏与点歌仍跟随原歌名。
+// 编号随顺序生成，本轮抽取记录使用歌名。
 function parseSongs(source) {
   const byTitle = new Map();
   for (const row of source.trim().split(/\r?\n/)) {
@@ -28,24 +28,12 @@ function searchSongs(songs, query) {
 
 function restoreSession(saved, songs) {
   const valid = new Set(songs.map(song => song.title));
-  const list = key => Array.isArray(saved?.[key])
-    ? [...new Set(saved[key].filter(title => valid.has(title)))] : [];
-  const sung = list("sung");
+  const drawn = Array.isArray(saved?.drawn) ? saved.drawn : [];
   return {
-    favorites: list("favorites"),
-    queue: list("queue").filter(title => !sung.includes(title)),
-    sung, drawn: list("drawn"),
+    drawn: [...new Set(drawn.filter(title => valid.has(title)))],
     sound: saved?.sound === true,
-    challenges: Object.fromEntries([...list("queue"), ...sung]
-      .filter(title => typeof saved?.challenges?.[title] === "string")
-      .map(title => [title, saved.challenges[title]])),
     pace: [0.5, 1, 2].includes(saved?.pace) ? saved.pace : 1
   };
-}
-
-function available(songs, session) {
-  const used = new Set([...session.queue, ...session.sung]);
-  return songs.filter(song => !used.has(song.title));
 }
 
 function sample(pool, size = 1) {

@@ -1,43 +1,40 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="opening">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0d1024">
   <title>央央大宝歌单</title>
-  <meta name="description" content="央央大宝歌单，古风点歌与直播互动，搜歌、收藏、随机抽歌，和唱见一起玩飞花令、三选一和猜歌名。">
+  <meta name="description" content="央央大宝歌单，月夜山水间的古风歌单、随机抽歌和十二种互动玩法。">
   <link rel="icon" href="assets/mark.svg">
-  <link rel="preload" href="assets/moon.webp" as="image">
-  <script>if (location.hash === "#live") document.documentElement.classList.add("live");</script>
-  <link rel="stylesheet" href="style.css?v=2">
-  <link rel="stylesheet" href="stage.css?v=2">
-  <link rel="stylesheet" href="live.css?v=3">
-  <script defer src="songs.js"></script>
-  <script defer src="catalog.js?v=2"></script>
-  <script defer src="app.js?v=3"></script>
-  <script defer src="stage.js?v=2"></script>
-  <script defer src="games.js?v=2"></script>
-  <script defer src="poster.js?v=2"></script>
-  <script defer src="lake.js?v=3"></script>
-  <script defer src="live.js?v=3"></script>
+  <script>if (location.hash === "#live") document.documentElement.className="live";</script>
+  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="stage.css?v=4">
+  <link rel="stylesheet" href="live.css?v=4">
+  <script defer src="songs.js?v=4"></script>
+  <script defer src="catalog.js?v=4"></script>
+  <script defer src="app.js?v=4"></script>
+  <script defer src="stage.js?v=4"></script>
+  <script defer src="games.js?v=4"></script>
+  <script defer src="poster.js?v=4"></script>
+  <script defer src="lake.js?v=4"></script>
+  <script defer src="live.js?v=4"></script>
+  <link rel="stylesheet" href="scene.css?v=4">
+  <script defer src="scene.js?v=4"></script>
+  <script defer src="spring.js?v=4"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
-  <symbol viewBox="0 0 24 24" id="i-queue"><path d="M3 5h12M3 11h9m-9 6h6m9 0V8l4-1"/><ellipse cx="15" cy="17.5" rx="3" ry="2.5"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-sun"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-lock"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
+  <symbol viewBox="0 0 24 24" id="i-chain"><path d="M3 5h12M3 11h9m-9 6h6m9 0V8l4-1"/><ellipse cx="15" cy="17.5" rx="3" ry="2.5"/></symbol>
   <symbol viewBox="0 0 24 24" id="i-full"><path d="M3 9V4a1 1 0 0 1 1-1h5m6 0h5a1 1 0 0 1 1 1v5m0 6v5a1 1 0 0 1-1 1h-5m-6 0H4a1 1 0 0 1-1-1v-5"/></symbol>
-  <symbol viewBox="0 0 24 24" id="i-exit"><path d="M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3"/></symbol>
   <symbol viewBox="0 0 24 24" id="i-help"><circle cx="12" cy="12" r="9.4"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14m0 3h.01"/></symbol>
   <symbol viewBox="0 0 24 24" id="i-shuffle"><path d="M3 5h2c6 0 8 14 14 14h2m-3-3 3 3-3 3M3 19h2q3 0 5-4m4-6q2-4 5-4h2m-3-3 3 3-3 3"/></symbol>
   <symbol viewBox="0 0 24 24" id="i-dice"><g transform="rotate(-14 12 12)"><rect x="3.4" y="3.4" width="17.2" height="17.2" rx="4"/><path stroke-width="3" d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01"/></g></symbol>
   <symbol viewBox="0 0 24 24" id="i-music"><path d="M9 17.5V6l12-3v12M9 10l12-3"/><ellipse cx="5.7" cy="18" rx="3.3" ry="2.7"/><ellipse cx="17.7" cy="15.4" rx="3.3" ry="2.7"/></symbol>
-  <symbol viewBox="0 0 24 24" id="i-heart"><path d="M20.7 5.6a5.4 5.4 0 0 0-7.8.1L12 6.8l-1-1.1a5.4 5.4 0 0 0-7.8 0c-2.1 2.2-2 5.6.4 8L12 21l8.3-7.3c2.4-2.4 2.5-5.9.4-8.1Z"/></symbol>
   <symbol viewBox="0 0 24 24" id="i-search"><circle cx="10.5" cy="10.5" r="7.4"/><path d="m16 16 5 5"/></symbol>
-  <symbol viewBox="0 0 24 24" id="i-play"><path d="M6 4.7q0-2 1.8-1L20 11q1.6 1 0 2L7.8 20.3q-1.8 1-1.8-1Z" fill="currentColor" stroke="none"/></symbol>
   <symbol viewBox="0 0 24 24" id="i-pause"><path stroke-width="4" d="M8 5v14m8-14v14"/></symbol>
-  <symbol viewBox="0 0 24 24" id="i-down"><path d="m6 9 6 6 6-6"/></symbol>
-  <symbol viewBox="0 0 24 24" id="i-up"><path d="m5 12 7-7 7 7m-7-7v15"/></symbol>
-  <symbol viewBox="0 0 24 24" id="i-check"><path d="m4 12 5 5L20 6"/></symbol>
-  <symbol viewBox="0 0 24 24" id="i-plus"><path d="M5 12h14M12 5v14"/></symbol>
   <symbol viewBox="0 0 24 24" id="i-close"><path d="m6 6 12 12M6 18 18 6"/></symbol>
   <symbol viewBox="0 0 24 24" id="i-copy"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 15a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 1"/></symbol>
   <symbol viewBox="0 0 24 24" id="i-flower"><path d="M9 8C7 1.1 17 1.1 15 8c6-4 9 5 2 5.7 5 5-3 10-5 3-2 7-10 2-5-3-7-.7-4-9.7 2-5.7Z"/><circle cx="12" cy="12" r="1.5"/></symbol>
@@ -50,75 +47,85 @@
   <symbol viewBox="0 0 24 24" id="i-speak"><path d="M11 4 6 9H2v6h4l5 5ZM15 9q3 3 0 6M18 5q7 7 0 14"/></symbol>
   <symbol viewBox="0 0 24 24" id="i-mute"><path d="M11 4 6 9H2v6h4l5 5ZM16 9l6 6m0-6-6 6"/></symbol>
 </svg>
-<div class="scene" aria-hidden="true"><div id="petals"></div></div>
-<header class="wrap">
-  <div class="brand"><img src="assets/mark.svg" alt="" width="39" height="39">古风雅集</div>
-  <nav aria-label="歌单工具">
-    <button class="glass pill" data-action="queue"><svg class="ico"><use href="#i-queue"/></svg>点歌队列<span id="queueCount">0</span></button>
-    <button class="icon-button" data-action="help" title="使用说明" aria-label="使用说明"><svg class="ico"><use href="#i-help"/></svg></button>
-    <button class="icon-button" data-action="fullscreen" title="全屏" aria-label="全屏"><svg class="ico"><use href="#i-full"/></svg></button>
-  </nav>
-</header>
-<main>
-  <section class="hero wrap">
-    <h1>央央大宝歌单<span aria-hidden="true" class="seal">古风</span></h1>
-    <div class="verse">一曲入梦，邀君共赏<span></span></div>
-    <div class="actions">
-      <button class="pill primary" data-action="random"><svg class="ico"><use href="#i-shuffle"/></svg>随机一曲</button>
-      <button class="pill glass" data-action="wheel"><svg class="ico"><use href="#i-wheel"/></svg>命运转盘</button>
-      <button class="pill glass" data-action="games"><svg class="ico"><use href="#i-dice"/></svg>更多玩法</button>
-    </div>
-  </section>
-  <div class="toolbar">
-    <div class="bar wrap">
-      <div class="tabs">
-        <button id="all" aria-pressed="true" data-action="all"><svg class="ico"><use href="#i-music"/></svg>全部歌曲<span id="total"></span></button>
-        <button id="likes" aria-pressed="false" data-action="likes"><svg class="ico"><use href="#i-heart"/></svg>我的收藏</button>
-      </div>
-      <div class="tools">
-        <div class="search glass">
-          <svg class="ico"><use href="#i-search"/></svg>
-          <input id="search" placeholder="搜索歌名、拼音或编号" aria-label="搜索歌名、拼音或编号" autocomplete="off" enterkeyhint="search">
-          <kbd>/</kbd>
-          <button hidden data-action="clear" aria-label="清空搜索"><svg class="ico"><use href="#i-close"/></svg></button>
-        </div>
-        <div class="scroll glass">
-          <button data-action="scroll" id="scroll" title="打开全部歌曲的直播滚动画面"><svg class="ico"><use href="#i-play"/></svg>直播滚动</button>
-          <button data-action="speed" id="speed" title="滚动速度" aria-label="滚动速度" aria-expanded="false" aria-controls="speedList"><svg class="ico"><use href="#i-down"/></svg></button>
-          <div id="speedList" hidden>
-            <button data-action="pace" data-value="0.5">慢速 · 0.5×</button>
-            <button data-action="pace" data-value="1">标准 · 1×</button>
-            <button data-action="pace" data-value="2">快速 · 2×</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <section class="wrap" aria-label="曲目">
-    <p class="sr" id="results" role="status"></p>
-    <noscript>请启用 JavaScript 来浏览和搜索歌单。</noscript>
-    <div id="songs"></div>
-    <div class="end" aria-hidden="true"><svg class="ico"><use href="#i-flower"/></svg></div>
-  </section>
-</main>
-<div class="floating" hidden>
-  <button class="glass icon-button" data-action="random" title="随机一曲" aria-label="随机一曲"><svg class="ico"><use href="#i-shuffle"/></svg></button>
-  <button class="glass icon-button" data-action="queue" aria-label="点歌队列" title="点歌队列"><svg class="ico"><use href="#i-queue"/></svg></button>
-  <button class="glass icon-button" data-action="top" aria-label="回到顶部" title="回到顶部"><svg class="ico"><use href="#i-up"/></svg></button>
-</div>
-<dialog aria-labelledby="dialogTitle" id="panel"></dialog>
-<div role="status" id="toast" hidden></div>
-<section id="broadcast" tabindex="-1" aria-label="央央大宝歌单 · 直播滚动">
+<main id="broadcast" tabindex="-1" aria-label="央央大宝歌单">
   <div class="live-art" aria-hidden="true"></div>
   <canvas id="lakeLight" aria-hidden="true"></canvas>
   <div class="live-shade" aria-hidden="true"></div>
-  <div class="live-score">
+  <section class="live-score" aria-label="滚动歌单">
     <div class="live-thread" aria-hidden="true"></div>
     <div class="live-thread" aria-hidden="true"></div>
     <div class="live-glow" aria-hidden="true"></div>
     <div class="live-mask"><div id="liveTrack"></div></div>
-  </div>
+  </section>
   <button id="leaveLive" type="button"><svg aria-hidden="true" class="ico"><use href="#i-back"/></svg>返回</button>
+</main>
+<header id="homeTools">
+  <h1>央央大宝歌单<span class="seal" aria-hidden="true">古风</span></h1>
+  <div class="tools">
+    <button class="tool" id="searchToggle" title="搜索歌曲 /" aria-label="搜索歌曲" aria-expanded="false" aria-controls="searchPane"><svg class="ico"><use href="#i-search"/></svg></button>
+    <button class="tool" id="scroll" title="纯净直播模式" aria-label="纯净直播模式"><svg class="ico"><use href="#i-full"/></svg></button>
+    <button id="petalKey" aria-controls="petalMenu" aria-expanded="false" aria-label="玩法菜单">
+      <img src="assets/mark.svg" alt=""><span>玩法</span>
+    </button>
+  </div>
+  <div id="searchPane" hidden>
+    <input id="search" type="search" aria-label="搜索歌名、拼音或编号" placeholder="搜索歌名、拼音或编号" autocomplete="off">
+    <span id="matches" role="status"></span>
+    <button id="clearSearch" aria-label="退出搜索"><svg class="ico"><use href="#i-close"/></svg></button>
+  </div>
+</header>
+<div id="veil" aria-hidden="true"></div>
+<nav id="petalMenu" aria-label="互动玩法" inert>
+  <div class="rose-dial">
+    <div class="petal-track"></div>
+    <div class="dial-core">
+      <button id="closeDial" aria-label="收起玩法"><svg class="ico"><use href="#i-close"/></svg></button>
+      <b>十二花令</b><span>选一种玩法</span>
+      <div class="dial-extras">
+        <button data-action="poster" aria-label="歌单海报" title="歌单海报"><svg class="ico"><use href="#i-art"/></svg></button>
+        <button data-action="help" aria-label="使用说明" title="使用说明"><svg class="ico"><use href="#i-help"/></svg></button>
+      </div>
+    </div>
+  </div>
+</nav>
+<section id="spring" aria-label="水月开场">
+  <canvas id="pool" aria-hidden="true"></canvas>
+  <button id="drop" aria-label="轻触水滴，进入央央大宝歌单">
+    <svg class="dew" aria-hidden="true" viewBox="0 0 120 164">
+      <defs>
+        <path id="silhouette" d="M60 5C55 39 13 65 13 105a47 47 0 1 0 94 0C107 65 65 39 60 5Z"/>
+        <clipPath id="inside"><use href="#silhouette"/></clipPath>
+        <radialGradient id="crystal" cx=".48" cy=".64" r=".59">
+          <stop stop-color="#67ecff" stop-opacity=".22"/><stop offset=".47" stop-color="#1554c7" stop-opacity=".4"/>
+          <stop offset=".63" stop-color="#111e60" stop-opacity=".52"/><stop offset=".76" stop-color="#74dfff" stop-opacity=".9"/>
+          <stop offset=".86" stop-color="#3268c7"/><stop offset="1" stop-color="#c8fffe"/>
+        </radialGradient>
+        <linearGradient id="rainbow" x1="0" y1="0" x2=".88" y2="1">
+          <stop stop-color="#fff"/><stop offset=".32" stop-color="#89deff"/><stop offset=".64" stop-color="#f3ffff"/>
+          <stop offset=".82" stop-color="#ffc2dc"/><stop offset="1" stop-color="#ffeda4"/>
+        </linearGradient>
+        <radialGradient id="nacre"><stop stop-color="#fff"/><stop offset=".18" stop-color="#cfffff"/><stop offset="1" stop-color="#54deff" stop-opacity="0"/></radialGradient>
+      </defs>
+      <g clip-path="url(#inside)">
+        <use href="#silhouette" fill="url(#crystal)"/>
+        <path d="M15 93Q19 165 90 138Q60 166 28 142Z" fill="#dcffff" opacity=".85"/>
+        <path d="M59 27Q8 88 24 113Q25 82 59 27" fill="#faffff" opacity=".94"/>
+        <path d="M66 40Q115 96 90 130Q119 99 66 40" fill="#fff3d8"/>
+        <ellipse cx="60" cy="121" rx="53" ry="33" fill="url(#nacre)" opacity=".8"/>
+        <path d="M14 110 Q50 123 90 92 T120 97 Q85 127 14 115" fill="#e3ffff" opacity=".35"/>
+        <path d="M60 67 Q62 96 85 97 Q62 99 60 128 Q58 99 35 97 Q58 96 60 67" fill="#fffde2"/>
+        <circle cx="60" cy="97" r="19" fill="url(#nacre)"/>
+        <ellipse cx="36" cy="72" rx="4" ry="11" fill="white" transform="rotate(29 36 72)"/>
+        <circle cx="29" cy="87" r="2.6" fill="#fff"/>
+        <circle cx="85" cy="116" r="4" fill="#fff1db"/>
+      </g>
+      <use href="#silhouette" stroke="url(#rainbow)" stroke-width="2.4" fill="none"/>
+    </svg>
+    <span>轻触水滴，开启歌单</span>
+  </button>
+  <div id="welcome" role="status" aria-live="polite"></div>
 </section>
+<dialog aria-labelledby="dialogTitle" id="panel"></dialog>
+<div role="status" id="toast" hidden></div>
 </body>
 </html>

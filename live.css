@@ -1,9 +1,9 @@
-/* 直播视图只保留曲目和返回键，默认主页不下载直播背景。 */
+/* 月夜舞台和纯净直播共用的歌单 */
 #broadcast{display:none}
 html.live{overflow:hidden;overscroll-behavior:none;background:#101935}
 html.live body{background:none}
 html.live body > :not(#broadcast):not(.symbols){display:none!important}
-html.live #broadcast{
+:is(html.live,html.home) #broadcast{
   position:fixed;display:grid;place-items:center;isolation:isolate;inset:0;overflow:hidden;
   color:#fff9ed;background:linear-gradient(180deg,#0b1536,#293459 65%,#0d172f);
   user-select:none;-webkit-user-select:none;touch-action:none;outline:0;
