@@ -34,7 +34,9 @@ const liveShow = (() => {
     const focus = !reset && loopLength ? (offset + shownHeight/2) / rowHeight * columns : null;
     columns = nextColumns;
     shownHeight = score.clientHeight;
-    const shown = Math.min(12,Math.max(5,Math.round(shownHeight / Math.max(46,score.clientWidth/columns*(columns===1 ? .18:.24)))));
+    const home = root.classList.contains("home");
+    const spacing = Math.max(44,score.clientWidth / columns * (home ? .245 : .205));
+    const shown = Math.min(home ? 10 : 12,Math.max(5,Math.round(shownHeight/spacing)));
     const height = Math.floor(shownHeight / shown);
     score.style.setProperty("--staff",height+"px");
     const batches = [];
@@ -60,8 +62,8 @@ const liveShow = (() => {
     buffer.innerHTML=batches.slice(0,shown+1).join("");
     track.append(buffer);
     rows = [...track.querySelectorAll(".live-row")];
-    // 首次进入时让第一排在淡出区下方停留足够的阅读时间。
-    offset = focus == null ? -rowHeight*1.65 : (focus/columns-shown/2)*rowHeight;
+    // 留出一行淡入空间，首屏同时可读的曲目更多。
+    offset = focus == null ? -rowHeight*1.03 : (focus/columns-shown/2)*rowHeight;
     if (offset >= loopLength) offset %= loopLength;
     if (offset < -rowHeight*1.65) offset += loopLength;
     paint();

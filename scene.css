@@ -31,44 +31,37 @@ html{overscroll-behavior:none;overflow:hidden}
 #matches{color:#ffceb5;font-size:14px;white-space:nowrap}
 #clearSearch{width:36px;height:36px;border-radius:50%;background:#eac0d312}
 /* 云海随视点移动，歌名与背景各自绘制。 */
-.home .live-art{inset:-3%;background:url("assets/realm.webp") 33% 27% / cover;mask-image:none}
+.home .live-art{inset:-2%;background:url("assets/vault.webp") 28% 28% / cover;mask-image:none}
 .home .live-shade{background:
-  radial-gradient(ellipse 44% 17% at 12% 0,#0a0c2cab,transparent),
-  linear-gradient(90deg,transparent 52%,#070e291f 63%,#080e2f75 86%,#0d103748),
-  linear-gradient(0deg,#080e302e,transparent 23%)}
-.home .live-score{--columns:1;justify-self:end;align-self:center;width:25%;height:73%;margin:6vh 4.8% 0 0}
-.home .live-thread{left:0;top:1%;height:98%;background:linear-gradient(transparent,#f6d7a844 15%,#ffdeb5ad,#f6d7a844 85%,transparent)}
-.home .live-thread:nth-child(2){display:none}
-.home .live-glow{left:-9%;width:116%;background:radial-gradient(ellipse at 43% 50%,#e9c2b625,transparent 69%)}
-.home .live-glow::before{width:8px;height:8px;rotate:45deg;background:#ffebc2;left:calc(7.76% - 4px);
- margin-top:-4px;box-shadow:0 0 8px #ffdfa4,0 0 18px #ffa5d8}
-.home .live-glow::after{width:18%}
-.home .live-song{justify-content:flex-start;gap:4.25%;padding-left:11%}
-.home .live-song i{flex:none;width:1.48cqw;height:1.48cqw;background:#ffddb2}
-.home .live-name{font-size:min(9.5cqw,calc(61cqw / var(--chars)),calc(var(--staff)*.48));
- min-width:0;letter-spacing:.074em}
-.home .live-id{font-size:min(5.5cqw,calc(var(--staff)*.28));min-width:10cqw;letter-spacing:.055em}
-.home .live-mask{mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)}
+  radial-gradient(ellipse 44% 15% at 13% 0,#040d2bab,transparent),
+  linear-gradient(90deg,transparent 48%,#0414312b 59%,#080e2d70 89%,#070c2538),
+  linear-gradient(0deg,#080e302e,transparent 19%)}
+.home .live-score{justify-self:end;align-self:center;width:37.8%;height:74%;margin:7vh 3.7% 0 0}
+.home .live-thread{top:1%;height:98%;background:linear-gradient(transparent,#f6d7a83d 15%,#ffdeb590,#f6d7a83d 85%,transparent)}
+.home .live-glow{left:-6%;width:112%;background:radial-gradient(ellipse,#f0d7b622,transparent 68%)}
+.home .live-glow::before{width:7px;height:7px;rotate:45deg;background:#ffebc2;left:calc(50% - 3px);
+ margin-top:-3px;box-shadow:0 0 8px #ffdfa4,0 0 18px #ffa5d8}
+.home .live-glow::after{width:100%;opacity:.75;box-shadow:none;background:linear-gradient(90deg,transparent,#ffdfae 4%,transparent 8%,transparent 92%,#ffdfae 96%,transparent)}
+.home .live-song{justify-content:flex-start;gap:4%;padding-left:10%}
+.home .live-song i{flex:none;width:1.55cqw;height:1.55cqw;background:#ffddb2}
+.home .live-name{font-size:min(11.1cqw,calc(64cqw / var(--chars)),calc(var(--staff)*.48));
+ min-width:0;letter-spacing:.058em;transform-origin:10% center}
+.home .live-id{font-size:min(6.5cqw,calc(var(--staff)*.285));min-width:11cqw;letter-spacing:.045em}
+.home .live-mask{mask-image:linear-gradient(transparent,#000 12%,#000 88%,transparent)}
 .home .still .live-mask{display:grid;align-items:center;mask-image:none}
 .still .live-thread,.still .live-glow{display:none}
+.still .live-song:only-child{grid-column:1/-1;justify-self:center;width:50%;padding-left:0;justify-content:center}
 .no-match{color:#ffe3cb;font:600 clamp(16px,1.6vw,31px) var(--serif);text-align:center}
-@media (max-aspect-ratio:3/2){
- .home .live-score{width:29%;margin-right:3.8%}
+@media(max-aspect-ratio:3/2){
+ .home .live-score{width:41%;margin-right:2.8%}
+ .home .live-song{padding-left:7%;gap:3%}
 }
-@media (max-aspect-ratio:6/5){
- .home .live-score{width:33%;margin-right:3.4%}
- .home .live-art{background-position:34% 28%}
+@media(max-aspect-ratio:6/5){
+ .home .live-score{width:45%;height:68%;margin-right:1.8%}
+ .home .live-name{font-size:min(12cqw,calc(66cqw / var(--chars)),calc(var(--staff)*.46));letter-spacing:.035em}
+ .home .live-id{font-size:7cqw}
 }
-@media (max-aspect-ratio:1/1){
- .home .live-art{background-position:35% 28%}
- .home .live-score{width:36.5%;height:65%;margin:6vh 2.8% 0 0}
- .home .live-shade{background:linear-gradient(#080d3873,transparent 16%),
-  linear-gradient(90deg,transparent 40%,#0c113473 60%,#0c103899 85%,#0e123a85)}
- .home .live-name{font-size:min(11cqw,calc(65cqw / var(--chars)),calc(var(--staff)*.5));letter-spacing:.04em}
- .home .live-id{font-size:min(6.5cqw,calc(var(--staff)*.32))}
- .home .live-song{padding-left:7%;gap:3.6%}
-}
-@media (max-width:650px),(max-height:550px){
+@media(max-width:650px),(max-height:550px){
  .home #homeTools{top:max(19px,env(safe-area-inset-top));right:5%;left:5%}
  #homeTools h1{font-size:clamp(16px,5.6vw,32px);letter-spacing:.012em}
  .tools{gap:7px}
@@ -78,15 +71,20 @@ html{overscroll-behavior:none;overflow:hidden}
  #petalKey span{font-size:11px}
  #petalKey::before,#petalKey::after{inset:-4px}
 }
-@media(orientation:portrait) and (max-width:650px){
- .home .live-score{width:42%;height:63%;margin-right:1.8%}
- .home .live-name{font-size:min(13cqw,calc(69cqw / var(--chars)),calc(var(--staff)*.48))}
- .home .live-id{font-size:8cqw}
- .home .live-song{gap:3.5%;padding-left:5%}
- .home .live-song i{width:2cqw;height:2cqw}
+@media(max-height:550px) and (orientation:landscape){
+ .home .live-score{width:42%;height:74%;margin:13vh 2.5% 0 0}
+ .home .live-song{padding-left:5%;gap:3.4%}
+ .home .live-name{font-size:min(12cqw,calc(68cqw / var(--chars)),calc(var(--staff)*.48));letter-spacing:.02em}
+ .home .live-id{font-size:7.6cqw}
 }
-@media(orientation:landscape) and (max-height:550px){
- .home .live-score{width:29%;height:74%;margin:13vh 3% 0 0}
+@media(max-aspect-ratio:9/10),(orientation:portrait) and (max-width:650px){
+ .home .live-art{background-position:18.8% 28%}
+ .home .live-score{width:93%;height:39%;align-self:end;margin:0 3.5% max(1.8vh,env(safe-area-inset-bottom)) 0}
+ .home .live-shade{background:linear-gradient(#050d3573,transparent 14%,transparent 49%,#0613358c 64%,#040f2cc7 85%,#060f28a1)}
+ .home .live-name{font-size:min(12.1cqw,calc(66cqw / var(--chars)),calc(var(--staff)*.5))}
+ .home .live-id{font-size:min(7.5cqw,calc(var(--staff)*.31))}
+ .home .live-song{gap:3.5%;padding-left:6%}
+ .home .live-song i{width:1.8cqw;height:1.8cqw}
 }
 @media(max-width:355px){
  #homeTools h1{font-size:5.45vw}

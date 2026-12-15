@@ -40,12 +40,12 @@ function createFlight(canvas) {
   function preload() {
     if (fairy.src) return;
     mist.src = "assets/clouds.webp";
-    sky.src = "assets/realm.webp";
+    sky.src = "assets/vault.webp";
     fairy.addEventListener("load",()=>{
       figure=fairy;
       if (ctx) draw(0,true);
     },{once:true});
-    fairy.src = "assets/fairy.webp";
+    fairy.src = "assets/glider.webp";
   }
 
   function sizeBuffer() {
@@ -61,7 +61,7 @@ function createFlight(canvas) {
     h=canvas.clientHeight;
     edge=Math.min(w,h);
     if (!edge) return;
-    tall=w<=h;
+    tall=w/h<=.9 || (w<=h && w<=650);
     ctx=canvas.getContext("2d");
     if (!ctx) return;
     sizeBuffer();
@@ -107,45 +107,49 @@ function createFlight(canvas) {
     }
   }
 
-  // 远云从消失点向两侧散开，近云依次越过镜头下方。
+  // 前侧跟拍时远云慢、近云快。近云压在剑下，脸和歌单留在清晰区。
   function clouds(t,front,shot) {
     if (!mist.naturalWidth) return;
     ctx.globalCompositeOperation="source-over";
     for (let i=front?6:0;i<(front?9:6);i++) {
-      const side=i%2 ? 1 : -1;
-      const p=fract(i*.381966+t/(front?8.6:22+i));
-      const z=p/(2.35-1.35*p);
-      const x=w*((tall ? .31:.36)+side*(.06+z*(front ? .93:.72)));
-      const y=h*(shot.ground-.18+(front ? .13:0)+z*(front ? .53:.41)+.038*(i%3));
-      const width=Math.max(w,h)*(.24+z*(front?1.5:.83));
-      ctx.globalAlpha=clamp(p*6)*clamp((1-p)*5)*(front ? .32:.36);
+      const p=fract(i*.381966+t/(front?6.4:18+i));
+      const z=p/(1.75-.75*p);
+      const x=w*((tall ? 1.32:.97)-z*(tall?2.1:1.67));
+      const y=h*((tall ? .34:.5)+(front ? (tall ? .18:.32):i%3*.102)+
+        z*(tall ? .08:.16)+.04*Math.cos(i*3.32)+shot.lift*(front ? -1:-.44));
+      const width=Math.max(w,h)*(.36+z*(front ? 1.38:.85));
+      ctx.globalAlpha=clamp(p*5)*clamp((1-p)*4)*(front ? .38:.37);
       ctx.drawImage(mist,x-width/2,y-width*.135,width,width*.27);
     }
   }
 
-  function wind(t,front) {
+  function wind(t,front,shot) {
     const unit=Math.min(1.55,Math.max(.68,edge/800));
     ctx.globalCompositeOperation=front?"source-over":"lighter";
     for (let i=front?174:40;i<(front?204:174);i++) {
       const s=seeds[i];
-      const p=fract(s.z+t*(.064+.16*s.b));
-      const depth=1/(1.12-.97*p);
-      const x=w*((tall ? .27:.35)+Math.cos(s.a)*depth*(.086+s.x*.09));
-      const y=h*(.48+Math.sin(s.a)*depth*(.085+s.y*.14));
-      if (x< -30 || x>w || y< -30 || y>h+30) continue;
-      const quiet=x>w*.62 || (!front && y<h*.43 && x<w*.49);
-      const a=clamp((1-p)*6)*clamp(p*6)*(quiet ? .18:1);
+      const p=fract(s.z+t*(.053+.21*s.b)*(front?1.32:1));
+      const depth=.45+1.6*s.x;
+      const x=w*((tall ? 1.14:.88)-p*(tall ? 1.32:1.06));
+      const y=h*((s.y-.06)*(tall ? .69:1.14)+.083*p+.02*Math.sin(s.a+t*1.8));
+      if (x< -30 || x>w+30 || y< -30 || y>h+30) continue;
+      const quiet=tall ? y>h*.58 : x>w*.575;
+      const a=clamp((1-p)*6)*clamp(p*6)*(quiet ? .14:1);
       if (!front) {
-        glow(i%2 ? glints.gold:glints.ice,x,y,unit*(1+depth*3.6),a*.84);
+        const r=unit*(1+depth*4);
+        glow(i%3 ? glints.ice:glints.gold,x,y,r,a*.85);
+        if (s.b>.77) glow(glints.ice,x,y,r*4,a*.49,1.3*unit);
         continue;
       }
-      const r=unit*depth*(1.5+2.7*s.y);
+      const r=unit*depth*(1.7+3*s.y);
+      const faceX=shot.x+shot.height*.185, faceY=shot.y-shot.height*.413;
+      const away=Math.hypot(x-faceX,y-faceY)/shot.height;
       ctx.save();
-      ctx.globalAlpha=a*.85;
-      ctx.translate(x+unit*18*Math.sin(t+s.a),y);
+      ctx.globalAlpha=a*.86*clamp((away-.064)*12);
+      ctx.translate(x+unit*12*Math.sin(t+s.a),y);
       ctx.rotate(s.a+Math.sin(t+s.x*8)*1.6);
       ctx.scale(r,r*(.35+.5*Math.cos(t*2.1+s.a)));
-      ctx.fillStyle=i%3?"#ffb3c0":"#ffe6c0";
+      ctx.fillStyle=i%3?"#ffaac9":"#ffe6c0";
       ctx.beginPath();
       ctx.moveTo(-1,0);
       ctx.bezierCurveTo(-.5,-.14,.12,-1.21,1,-.36);
@@ -155,39 +159,45 @@ function createFlight(canvas) {
     }
   }
 
-  // 剑光的起点与人物共用同一套投影，末端的气流向远方收束。
+  // 将局部 x 轴对齐剑身，尾流依次离开剑身、向后扩散。
   function wake(t) {
+    ctx.save();
+    ctx.translate(263,1005);
+    ctx.rotate(.176);
     ctx.globalCompositeOperation="lighter";
-    for (let i=0;i<5;i++) {
-      const color=i%2?glints.gold:glints.ice;
-      const phase=2.1*t+i*1.4;
+    glow(glints.ice,491,3,951,.66,126);
+    glow(glints.ice,-410,4,984,.75,72);
+    for (let i=0;i<4;i++) {
+      const phase=t*2.8+i*1.8;
       ctx.beginPath();
-      for (let j=0;j<=38;j++) {
-        const u=j/38;
-        ctx.lineTo(305-1300*u,1210-328*u+u*(58*Math.sin(7*u-phase)+22*(i-2)));
+      for (let j=0;j<=32;j++) {
+        const u=j/32;
+        const y=u*(49*Math.sin(6*u-phase)+49*(i-1.3));
+        ctx.lineTo(410-1680*u,y);
       }
-      ctx.strokeStyle=i%2?"#ffd4aa":"#79deff";
-      ctx.lineWidth=i?2:5;
-      ctx.globalAlpha=i ? .43:.67;
+      ctx.strokeStyle=i===2?"#f5faff":"#67dcff";
+      ctx.lineWidth=i===1?5:1.7;
+      ctx.globalAlpha=i===1 ? .78:.49;
       ctx.stroke();
-      for (let n=0;n<12;n++) {
-        const u=fract(t*.65+n*.083+i*.12);
-        const y=1210-328*u+u*(58*Math.sin(7*u-phase)+22*(i-2));
-        glow(color,305-1300*u,y,11+(n%4)*8,.83*(1-u));
-      }
     }
-    glow(glints.ice,516,1250,690,.58,122);
+    for (let i=0;i<58;i++) {
+      const s=seeds[i], u=fract(s.z+t*(.66+s.x*.5));
+      const y=(s.y-.44)*(107+u*214)+Math.sin(s.a+t*3)*18*u;
+      glow(i%5 ? glints.ice:glints.gold,888-1940*u,y,13+s.b*34,
+        .93*Math.sin(u*Math.PI),2+7*s.b);
+    }
+    ctx.restore();
   }
 
   function rider(t,shot) {
     if (!figure) return;
     const {x,y,height,bank}=shot;
-    const scale=height/1402;
+    const scale=height/1217;
     ctx.save();
     ctx.translate(x,y);
     ctx.rotate(bank);
     ctx.scale(scale,scale);
-    ctx.translate(-616,-701);
+    ctx.translate(-646,-608.5);
     silks.update(t);
     wake(t);
     ctx.globalCompositeOperation="source-over";
@@ -195,15 +205,34 @@ function createFlight(canvas) {
     ctx.globalAlpha=1;
     ctx.drawImage(figure,0,0);
     silks.inFront(ctx);
+    ctx.globalCompositeOperation="lighter";
+    // 下虹膜反光，保留深色瞳孔和上睫毛。
+    const light=.34+.1*Math.cos(t*1.8);
+    glow(glints.ice,858,106,8,light,3.9);
+    glow(glints.ice,885,116,6,light,3.6);
+    ctx.globalCompositeOperation="source-over";
+    ctx.globalAlpha=.9;
+    ctx.fillStyle="#182b4d";
+    ctx.beginPath();
+    ctx.ellipse(857.5,103.8,1.85,2.54,.22,0,tau);
+    ctx.moveTo(887.5,113.6);
+    ctx.ellipse(886,113.6,1.48,2.05,.22,0,tau);
+    ctx.fill();
+    ctx.globalCompositeOperation="lighter";
+    glow(glints.ice,855,103.6,2.6,.9);
+    glow(glints.ice,884,113.2,2.2,.84);
+    ctx.globalCompositeOperation="source-over";
     if (!reducedMotion.matches) blink(ctx,t);
     ctx.globalCompositeOperation="lighter";
-    const u=fract(t*.6);
-    glow(glints.ice,264+802*u,1210+170*u,122,.89*Math.sin(u*Math.PI),56);
-    glow(glints.ice,1080,1391,92,.85);
-    glow(glints.ice,1080,1391,184,.78,5);
-    glow(glints.ice,1080,1391,5,.88,90);
-    glow(glints.gold,747,510,47,.25+.28*Math.cos(t*2.4));
-    glow(glints.ice,643,37,22,.31+.24*Math.sin(t*1.8));
+    const u=fract(t*.49);
+    glow(glints.ice,292+988*u,1032+158*u,134,.98*Math.sin(u*Math.PI),54);
+    const flash=.66+.19*Math.cos(t*3.1);
+    glow(glints.ice,1271,1183,93,flash);
+    glow(glints.ice,1271,1183,155,flash,5);
+    glow(glints.ice,1271,1183,5,flash,73);
+    glow(glints.ice,264,1002,61,flash);
+    glow(glints.gold,915,460,41,.3+.25*Math.cos(t*2.4));
+    glow(glints.ice,775,50,34,.4+.29*Math.sin(t*1.8));
     ctx.restore();
   }
 
@@ -228,15 +257,14 @@ function createFlight(canvas) {
     const t=reducedMotion.matches ? 5 : clock;
     ctx.clearRect(0,0,w,h);
     const shot=flightShot(t,w,h);
-    const pitch=(shot.ground-.68)*.52;
-    const zoom=1.04+Math.abs(pitch)*2+.014*Math.sin(t*.38);
-    vista.style.transform="translate3d("+(-.96*Math.sin(t*.47))+"%,"+(pitch*100)+"%,0) scale("+zoom+")";
+    const zoom=1.025+.065*(1-shot.u)+.015*Math.sin(t*.38);
+    vista.style.transform="translate3d("+(-1.45*shot.drift)+"%,"+(-57*shot.lift)+"%,0) scale("+zoom+")";
     heavens(t);
     clouds(t,false,shot);
-    wind(t,false);
+    wind(t,false,shot);
     rider(t,shot);
     clouds(t,true,shot);
-    wind(t,true);
+    wind(t,true,shot);
   }
 
   function idle() {

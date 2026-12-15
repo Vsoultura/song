@@ -1,25 +1,21 @@
 "use strict";
 
-// 镜头先掠过云层再退到人物前方。以人物全高为一个世界单位。
+// 前侧跟拍。升降和转向略早于相机，剑、人物与拖尾使用同一套局部坐标。
 function flightShot(t,w,h) {
-  const narrow=w<=h;
-  const a=Math.min(1,Math.max(0,(t-.55)/3.5));
+  const tall=w/h<=.9 || (w<=h && w<=650);
+  const low=!tall && h<=550;
+  const a=Math.min(1,Math.max(0,(t-.22)/3.22));
   const u=a*a*(3-2*a);
-  // 摄影机向后跟进，短暂落后再逐渐追上她。速度差决定相对距离。
-  const f=1.33;
-  const lag=Math.pow(Math.sin(t*.263),4);
-  const z=1.69+3.95*(1-u)**2+.205*lag-.049*Math.sin(t*.77);
-  const bank=.022*Math.sin(.72*t)+.013*Math.sin(t*.51);
-  const pitch=-.085+.236*u+.009*Math.sin(t*.49);
-  const eye=.49-.232*u+.023*Math.sin(t*1.39)+.016*Math.cos(t*.89);
-  const ground=.5+f*Math.tan(pitch);
-  const project=y=>.5-f*Math.tan(Math.atan2(y-eye,z)-pitch);
-  const top=project(1), base=project(0);
-  const height=Math.min(h*(base-top),w*(narrow ? .818:.65)*(1.75/z));
-  const x=w*((narrow ? .232:(w/h<1.25 ? .32:.354))+(narrow ? .151:.118)*(1-u)+
-    (narrow ? .018:.043)*Math.sin(t*.467+.42)+.01*Math.sin(t*1.1));
-  const y=h*((top+base)/2-(narrow ? .012:0));
-  return {x,y,height,bank,ground,u,z};
+  const turn=Math.sin(.47*t+.42);
+  const drift=.67*turn+.33*Math.sin(.83*t);
+  const lift=.018*Math.sin(1.19*t+.26)+.011*Math.sin(.68*t);
+  const z=1+3.4*(1-u)**2+.044*Math.sin(t*.71)+.025*Math.cos(t*.27);
+  const height=Math.min(h*(tall ? .435:low ? .664:.765),w*(tall ? .86:w/h<=1.2 ? .423:.457))/z;
+  const x=w*((tall ? .50:w/h<=1.2 ? .263:.296)
+    +(tall ? .025:.036)*drift-(tall ? .08:.09)*(1-u));
+  const y=h*((tall ? .336:low ? .571:.538)+lift*(tall ? .58:1)-(tall ? .088:.26)*(1-u));
+  const bank=.025*Math.cos(1.19*t)+.021*Math.sin(.57*t)-.048*(1-u);
+  return {x,y,height,bank,drift,lift,u};
 }
 
 // 在人物局部坐标里求解发丝和纱带。每节保持定长，角速度受阵风、相邻节和阻尼影响。
@@ -32,15 +28,15 @@ function createSilks() {
       points:new Float32Array((count+1)*4)};
   }
   const streamers=[
-    strand(666,411,922,25,.22,.6,1.1,1.4,"#c3d4ff",.48),
-    strand(609,518,912,52,-.18,.78,1.2,2.4,"#e4f3ff",.46),
-    strand(730,435,-548,15,.32,.65,1.4,3.1,"#bdd2f6",.36),
-    strand(410,249,711,3,.15,.22,1.5,2.7,"#ce434d",.72)
+    strand(788,213,903,19,.12,.39,1.35,1.25,"#ccefff",.52),
+    strand(717,442,1065,34,.08,.63,1.17,2.75,"#e4f3ff",.44),
+    strand(815,675,1260,49,.07,.38,.94,4.94,"#bfeaff",.4)
   ];
-  const hair=Array.from({length:9},(_,i)=>
-    strand(583+i*2,159+i*7,487+i*14,.9+i*.19,.155+i*.008,.26,1.56,i*.106,i%3?"#252034":"#685675",.63));
-  const cloth=strand(620,498,677,23,.26,.36,1,4.8,"#eaf6ff",.39);
-  const cord=strand(707,646,672,3.3,.25,.22,1.05,2.7,"#ac323b",.74);
+  const hair=Array.from({length:8},(_,i)=>
+    strand(735+i*3,197+i*7,518+i*14,1.2+i*.16,.177+i*.012,.23,1.37,i*.095,
+      i%3 ? "#20283e":"#cedfff",.57));
+  const cloth=strand(670,438,827,21,.12,.4,1.04,4.82,"#eefcff",.37);
+  const cord=strand(769,61,386,3,.19,.17,1.25,3.5,"#b2efff",.75);
   const all=[...streamers,...hair,cloth,cord];
   let previous=-1;
 
@@ -103,7 +99,7 @@ function createSilks() {
     ctx.fill();
     if (s.width>8) {
       ctx.lineWidth=1.8;
-      ctx.strokeStyle="#fff5cd";
+      ctx.strokeStyle="#e1fbff";
       ctx.globalAlpha=.36;
       ctx.stroke();
     }
@@ -140,6 +136,6 @@ function blink(ctx,t) {
     ctx.quadraticCurveTo(cx,cy+dy*v,x2,y2);
     ctx.stroke();
   }
-  lid(660,122.5,686,133,675,121,16,"#b99084");
-  lid(705,138,725,140,714,131,15,"#ad877d");
+  lid(842,100,864.5,108,857,98,15,"#b39aa7");
+  lid(880.5,113.5,892,115,886,108,14,"#b599a4");
 }
