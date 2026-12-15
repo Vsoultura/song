@@ -26,7 +26,7 @@ function createFlight(canvas) {
   const vista = $(".live-art");
   const root=document.documentElement;
   const castKey=$("#castKey");
-  const orbit=createSnowOrbit(refresh);
+  const orbit=createSnowOrbit(refresh),frost=createFrost(refresh);
   const studio=createSkyStage(refresh,orbit),spell=createSpell();
   const wardrobe=createWardrobe(refresh,studio.prepare);
   const cadence=createCadence();
@@ -53,6 +53,7 @@ function createFlight(canvas) {
       mountains.src="assets/vault.webp";
       mountains.decode().catch(()=>{});
     }
+    frost.preload();
     wardrobe.preload();
     orbit.preload();
   }
@@ -379,7 +380,9 @@ function createFlight(canvas) {
     const calm=reducedMotion.matches;
     const t=calm ? 6:time;
     strength=calm ? Number(casting):clamp(strength+(casting?1/2.16:-1/1.88)*dt);
-    const entry=wardrobe.frame(dt);
+    const original=wardrobe.frame(dt);
+    const ice=frost.frame(clock,dt,casting || strength>0,orbit.active,calm);
+    const entry=ice || original;
     if(look && look.form!==entry.form) {
       if(!casting) clock=6;
       fromView=previousView;
@@ -388,8 +391,8 @@ function createFlight(canvas) {
     look=entry;
     const shot=flightShot(calm ? 6:clock,w,h,strength,orbit.active ? 0:entry.form);
     const actor=orbit.frame(shot,t,dt,h);
-    const phase=actor ? 1:wardrobe.phase;
-    shot.visibility=easeRange(Math.abs(phase-.5),.035,.34);
+    const phase=actor || ice ? 1:wardrobe.phase;
+    shot.visibility=easeRange(Math.abs(phase-.5),.035,.34)*frost.visibility;
     const magic=easeRange(strength,.55,.96);
     travel+=dt*(.97+shot.boost*1.65)*(1-shot.move*.85);
     ctx.clearRect(0,0,w,h);
@@ -425,13 +428,14 @@ function createFlight(canvas) {
     heavens(t);
     slipstream(view,false);
     let anchors=studio.frame(w,h,t,shot,strength,cadence.actorTier,entry,actor);
-    if(anchors && fallbackArt) releaseArt();
+    if((anchors || !shot.visibility) && fallbackArt) releaseArt();
     if(anchors && magic>0) spell.backdrop(ctx,w,h,t,magic,tall,anchors.palm,tier);
-    if(!anchors && entry.image.width) anchors=drawRest(shot,magic,t);
+    if(!anchors && shot.visibility && entry.image.width) anchors=drawRest(shot,magic,t);
     const origin=anchors?.palm || {x:shot.x,y:shot.y};
     if (anchors) wake(anchors,t,shot);
     slipstream(view,true,anchors?.head);
     if(!actor && entry.form===6 && strength<.8) blossoms(shot,t);
+    frost.present(w,h,t,shot,tier);
     if(phase<1) changeover(phase,entry.hero);
     if (strength>.28) {
       const a=easeRange(strength,.28,.81),r=a*edge*(.073+.009*Math.sin(t*4));
@@ -459,6 +463,7 @@ function createFlight(canvas) {
     ctx=look=previousView=fromView=null;
     blend=1;
     wardrobe.stop();
+    frost.release();
     releaseArt();
     studio.release();
     spell.release();
@@ -473,9 +478,10 @@ function createFlight(canvas) {
   }
   function enter(animated) {
     orbit.reset();
+    frost.reset(animated);
     clock=animated ? -1.95 : 6;
     travel=time=0;
     resize();
   }
-  return {orbit,preload,enter,draw,resize,release,idle,control,get casting(){return casting;}};
+  return {orbit,frost,preload,enter,draw,resize,release,idle,control,get casting(){return casting;}};
 }

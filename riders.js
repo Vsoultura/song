@@ -33,9 +33,10 @@ const riderSheets={
   irisS:{focus:[565,197],pin:[577,59],palm:[938,257],base:[510,1513],seat:859,
     neck:[548,298],shoulder:[633,378],elbow:[728,475],wrist:[855,323]}
 };
-function riderArt(asset) {return riderSheets[asset];}
+function riderArt(asset) {return asset==="frost" ? frostArt:riderSheets[asset];}
 
 function buildRider(T,map,asset) {
+  if(asset==="frost") return buildFrost(T,map);
   if(asset==="moonR") return buildMaiden(T,map);
   const art=riderArt(asset);
   const seated=!!art.seat,side=asset.endsWith("L") ? -1:1;

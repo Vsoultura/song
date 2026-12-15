@@ -274,3 +274,21 @@ html{overscroll-behavior:none;overflow:hidden}
 @media(max-aspect-ratio:9/10),(orientation:portrait) and (max-width:650px){
   #immortal.close-shot{mask-image:linear-gradient(#000 74%,transparent 94%)}
 }
+
+/* 霜华近景使用独立的透明原图，左缘融入远处的月光。 */
+#frostLayer,#frostWind,#frostPortrait{position:absolute;top:0;left:0;pointer-events:none}
+#frostLayer,#frostWind{width:100%;height:100%;overflow:hidden}
+#frostPortrait{
+  transform-origin:0 0;will-change:transform,opacity;max-width:none;
+  mask-image:linear-gradient(90deg,transparent,#0005 10%,#000 30% 97%,transparent)
+}
+.home.in-portrait .live-shade{background:linear-gradient(90deg,#040e2ac7,#04133188 21%,transparent 37%),
+  linear-gradient(0deg,#090d3255,transparent 20%)}
+#flightControls.snow :is(#frostKey,#frostLens),#flightControls.frost :is(#stanceKey,#riderKey),
+#flightControls:not(.frost) #frostLens,#flightControls button[hidden]{display:none}
+#frostKey,#frostLens{cursor:pointer}
+:is(#frostKey,#frostLens) svg{width:48%;height:46%;margin-bottom:2%;color:#b7e8ff}
+@media(max-aspect-ratio:9/10),(orientation:portrait) and (max-width:650px){
+  #frostPortrait{mask-image:linear-gradient(#000 68%,transparent 100%)}
+  .home.in-portrait .live-shade{background:linear-gradient(0deg,#070c24e0,#07133285 25%,transparent 48%)}
+}

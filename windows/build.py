@@ -35,11 +35,12 @@ def resources():
     includes = re.findall(r'(?:src|href)="([a-zA-Z0-9_.-]+\.(?:css|js))(?:\?[^"]*)?"', html)
     files = {f: ROOT / f for f in set(includes + ["index.html"])}
     for asset in (ROOT / "assets").rglob("*"):
-        if asset.is_file() and asset.suffix in {".js", ".txt", ".webp", ".svg", ".woff2"}:
+        if asset.is_file() and asset.suffix in {".js", ".txt", ".png", ".webp", ".svg", ".woff2"}:
             files[asset.relative_to(ROOT).as_posix()] = asset
     for name in ("NOTICE.txt", "LICENSE.txt"):
         files["licenses/WebView2-" + name] = OUT / "sdk" / name
     if not {"app.js", "wardrobe.js", "assets/vendor/three.min.js", "cadence.js",
+            "frost.js", "assets/frost/flight.png", "assets/frost/portrait.png",
             "xueji.js", "assets/xueji.js", "assets/vendor/gltf.min.js"} <= files.keys():
         raise ValueError("Site is incomplete")
     rc, manifest = [], []

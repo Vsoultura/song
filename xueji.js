@@ -191,13 +191,13 @@ function snowRig(T,rig) {
 function createSnowOrbit(refresh) {
   const mode=$("#snowKey"),orbit=$("#orbitKey"),zoom=$("#focusKey");
   const row=$("#flightControls");
-  const key=storageKey+":snow";
+  const key=storageKey+":snow-portrait";
   const supported=!!(window.THREE && window.GLTFLoader && window.DecompressionStream);
-  let enabled=supported,busy=false,model=null,blocked=false;
+  let enabled=false,busy=false,model=null,blocked=false;
   const camera=createFlightOrbit();
   let auto=!reducedMotion.matches;
   let detail=false;
-  try {enabled=enabled && localStorage.getItem(key)!=="0";} catch {}
+  try {enabled=supported && localStorage.getItem(key)==="1";} catch {}
   function label() {
     const active=!!(enabled && model && !blocked);
     row.classList.toggle("snow",active);

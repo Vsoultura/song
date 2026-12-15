@@ -123,6 +123,10 @@ function createSkyStage(refresh,orbit) {
     light.material.color.set(tint);
   }
   function frame(w,h,t,shot,cast,tier,entry,actor) {
+    if(!shot.visibility) {
+      if(canvas) canvas.style.opacity=0;
+      return;
+    }
     if(failed || (!actor && !entry.image.width)) return;
     const {x,y,tall,move,tilt,boost}=shot;
     const dh=targetHeight(w,h,tall);

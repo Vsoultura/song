@@ -236,6 +236,11 @@ const liveShow = (() => {
     if (effects===flight && !flight.casting) {
       const k=e.key.toLowerCase();
       const orbit=flight.orbit;
+      if(!orbit.active && (k==="h" || (k==="z" && flight.frost.enabled))) {
+        e.preventDefault();
+        if(!e.repeat) (k==="h" ? flight.frost.toggle:flight.frost.zoom)();
+        return;
+      }
       if(orbit.active && e.shiftKey && (k==="arrowup" || k==="arrowdown")) {
         e.preventDefault();
         orbit.rotate(0,k==="arrowup" ? .06:-.06);

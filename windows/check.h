@@ -24,46 +24,67 @@ void checkApp() {
         case 1:
           if (page.contains('opening') || !page.contains('home') ||
               document.querySelectorAll('.live-page .live-name').length!==120) return 22;
+          if (find('#frostPortrait').naturalWidth!==1536 ||
+              !find('#flightControls').classList.contains('frost')) return 22;
           window.hasScene=!!find('#immortal');
-          if (window.hasScene) {
-            if (find('#immortal').dataset.rider!=='snow') return 22;
-            find('#orbitKey').click();
-            find('#focusKey').click();
-            if (find('#focusKey').getAttribute('aria-pressed')!=='true') return 22;
-            find('#focusKey').click();
-            find('#orbitKey').click();
-            find('#snowKey').click();
-          }
-          find('#riderKey').click();
+          if (window.hasScene && find('#immortal').dataset.rider!=='frost') return 22;
+          find('#frostLens').click();
           window.checkStep=2;
-          return 23;
+          return 22;
         case 2:
-          if (find('#flightControls').hasAttribute('aria-busy') ||
-              JSON.parse(localStorage.getItem(storageKey+':flight') || '[]')[0]!==1) return 23;
+          if (!find('#frostLayer').hidden || (!window.hasScene && !find('.flight-art'))) return 22;
+          find('#frostLens').click();
+          window.checkStep=3;
+          return 23;
+        case 3:
+          if (find('#frostLayer').hidden || find('#frostPortrait').style.opacity!=='1' ||
+              find('#frostWind').width<100) return 23;
+          find('#frostKey').click();
+          find('#riderKey').click();
+          window.checkStep=4;
+          return 24;
+        case 4:
+          if (find('#flightControls').hasAttribute('aria-busy') || !find('#frostLayer').hidden ||
+              JSON.parse(localStorage.getItem(storageKey+':flight') || '[]')[0]!==1) return 24;
           if (find('#lakeLight').width < 100 || !find('.live-art').style.transform) return 24;
           if (window.hasScene) {
-            if (find('#immortal').dataset.rider!=='roseR') return 23;
+            if (find('#immortal').dataset.rider!=='roseR') return 24;
             find('#snowKey').click();
           }
-          find('#castKey').click();
-          window.checkStep=3;
+          window.checkStep=5;
           return 25;
-        case 3:
-          if (!page.contains('casting') || find('#spellTitles').textContent.split('、').length!==12) return 25;
+        case 5:
+          if (window.hasScene) {
+            if (find('#immortal').dataset.rider!=='snow') return 25;
+            find('#orbitKey').click();
+            find('#focusKey').click();
+            if (find('#focusKey').getAttribute('aria-pressed')!=='true') return 25;
+            find('#focusKey').click();
+            find('#orbitKey').click();
+            find('#snowKey').click();
+          }
+          find('#frostKey').click();
+          find('#castKey').click();
+          window.checkStep=6;
+          return 26;
+        case 6:
+          if (!page.contains('casting') || find('#spellTitles').textContent.split('、').length!==12 ||
+              !find('#frostLayer').hidden) return 26;
+          if (window.hasScene && find('#immortal').dataset.rider!=='frost') return 26;
           find('#castKey').click();
           find('#scroll').click();
-          window.checkStep=4;
-          return 26;
-        case 4:
-          if (!page.contains('live') || find('#immortal')) return 26;
-          find('#leaveLive').click();
-          window.checkStep=5;
-          window.captureAt=performance.now()+2400;
+          window.checkStep=7;
           return 27;
-        case 5:
+        case 7:
+          if (!page.contains('live') || find('#immortal') || find('#frostWind').width) return 27;
+          find('#leaveLive').click();
+          window.checkStep=8;
+          window.captureAt=performance.now()+2000;
+          return 29;
+        case 8:
           if (!page.contains('home') || !find('#lakeLight').width ||
-              performance.now()<window.captureAt) return 27;
-          if (window.hasScene && find('#immortal')?.dataset.rider!=='snow') return 27;
+              performance.now()<window.captureAt || find('#frostLayer').hidden ||
+              find('#frostPortrait').style.opacity!=='1') return 29;
           return 0;
       }
     })())JS";
