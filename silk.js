@@ -66,7 +66,7 @@ function buildSilk(T) {
   }
   const blue=make(-1),white=make(1);
   function update(t,shot) {blue(t,shot);white(t,shot);}
-  return {group,update};
+  return {group,update,cloth};
 }
 
 // 停在掌上方的灵蝶在施法前回落到掌心。两翼共享几何，沿腹部独立振翅。

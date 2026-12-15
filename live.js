@@ -91,7 +91,6 @@ const liveShow = (() => {
     const elapsed = Math.max(0,Math.min(90,time-lastTime));
     lastTime = time;
     const free=!paused && !gesture && !panel.open && !root.classList.contains("menu-open") && !root.classList.contains("opening");
-    if (free && effects===flight) flight.autoCast();
     if (free && !flight.casting && loopLength) {
       offset = (offset + elapsed*rowHeight*state.pace/2650)%loopLength;
       paint();

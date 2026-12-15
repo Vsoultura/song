@@ -9,7 +9,7 @@ const lap=60;
 
 // 入场只飞近一次。此后的航线由侧前、迎面、横向伴飞三个机位平滑接续。
 // span 是发冠到鞋底的目标像高，镜头和兜底绘制使用同一构图。
-function flightShot(t,w,h,cast=0) {
+function flightShot(t,w,h,cast=0,form=0) {
   const tall=w/h<=.9 || (w<=h && w<=650);
   const low=!tall && h<=550;
   const f=Math.max(0,t),phase=f%lap;
@@ -35,7 +35,114 @@ function flightShot(t,w,h,cast=0) {
   const elevation=.012+.022*Math.cos(f*.23)*sway+.029*turn;
   const tilt=-.032+.118*Math.cos(orbit)**2-.075*move;
   const bank=(.024*Math.sin(f*.44)+.044*rush*Math.cos(f*.336))*sway;
-  return {x,y,tall,span,enter,boost,turn,move,orbit,yaw,elevation,tilt,bank,lift};
+  const shot={x,y,tall,span,enter,boost,turn,move,orbit,yaw,elevation,tilt,bank,lift,
+    form,side:1,lean:0,nod:0,gesture:0};
+  if(form) choreograph(shot,f,w,h);
+  return shot;
+}
+
+// 每一式共用飞行时钟。入场、收剑和施法进度控制镜头，换人不重置动作。
+function choreograph(s,t,w,h) {
+  const {sin,cos}=Math;
+  const {move,enter,tall,form}=s;
+  const side=(form===1 || form===4 || form===6) ? -1:1;
+  const fly=1-move;
+  const u=Math.max(0,t-5.55),beat=.5+.5*sin(.74*u);
+  let turn,boost,distance,orbit,tilt,bank,lean,nod,gesture,x,y;
+  switch(form) {
+    case 1: // 回澜：左侧长镜头，回看掌心，再沿弧线平飞。
+      turn=.29+.24*cos(.32*u);
+      boost=.26+.28*beat;
+      orbit=1.29-.45*turn;
+      tilt=-.082+.055*sin(.48*u);
+      bank=.04*cos(.61*u);
+      distance=.966+.043*cos(.39*u);
+      lean=-.014+.047*sin(.73*u);
+      nod=.031-.081*cos(.82*u);
+      gesture=.035+.13*sin(.86*u);
+      x=.042*cos(.36*u);
+      y=.026*sin(.71*u);
+      break;
+    case 2: // 倚剑：低速悬游，近侧视角。剑托在身下，双足垂落。
+      turn=.39+.26*sin(.33*u);
+      boost=.035;
+      orbit=-1.41+.158*sin(.43*u);
+      tilt=-.068+.044*cos(u*.64);
+      bank=.028*sin(.62*u);
+      distance=.984+.055*cos(.39*u);
+      lean=.028+.036*sin(.85*u);
+      nod=-.04+.076*sin(.73*u);
+      gesture=.15*sin(.87*u);
+      x=.025*sin(.47*u);
+      y=.018*cos(.86*u);
+      break;
+    case 3: // 凌霄：蓄力、仰身、抬手，剑首上扬。
+      turn=.52+.15*sin(.5*u);
+      boost=.42+.52*beat;
+      orbit=-1.16+.31*sin(.4*u);
+      tilt=-.248-.069*beat;
+      bank=-.064-.045*sin(.63*u);
+      distance=.797+.049*beat;
+      lean=.075+.049*beat;
+      nod=.039-.065*beat;
+      gesture=.285+.132*sin(.74*u-.29);
+      x=.048*sin(.37*u);
+      y=-.028-.054*beat;
+      break;
+    case 4: // 逐电：左向压低重心，交替俯冲和拉平。
+      turn=.21+.28*beat;
+      boost=.72+.277*beat;
+      orbit=.968+.242*cos(.6*u);
+      tilt=.066+.094*beat;
+      bank=-.057-.06*beat;
+      distance=.792+.041*cos(.67*u);
+      lean=-.147-.092*beat;
+      nod=.052+.079*beat;
+      gesture=-.176-.115*beat;
+      x=.05+.053*cos(.74*u+.24);
+      y=-.05+.036*sin(.74*u-.47);
+      break;
+    case 5: // 破云：剑尖切近景，拉远再迎面飞来。
+      turn=.934+.06*sin(u*.53);
+      boost=.42+.54*beat;
+      orbit=-.19-.139*cos(u*.46);
+      tilt=.054;
+      bank=.106*sin(.52*u);
+      distance=.81+.155*sin(.61*u-.16);
+      lean=-.1+.045*cos(.82*u);
+      nod=.11*beat;
+      gesture=.11+.172*cos(u*.73);
+      x=.051*sin(.5*u);
+      y=-.05+.031*cos(.61*u);
+      break;
+    default: // 飞花：抬腕引花，花瓣随镜头绕过剑身。
+      turn=.51+.247*sin(.72*u);
+      boost=.16+.26*beat;
+      orbit=1.03+.365*cos(.45*u);
+      tilt=-.105+.054*sin(.9*u);
+      bank=.107*sin(.77*u);
+      distance=.924+.056*cos(.45*u);
+      lean=.068+.062*sin(.77*u);
+      nod=-.103*cos(.61*u);
+      gesture=.17+.17*cos(1.19*u);
+      x=.043*sin(.77*u);
+      y=-.01+.045*cos(.77*u);
+  }
+  s.side=side;
+  s.turn=turn*fly+.31*move;
+  s.orbit=orbit*fly-side*(form===2 ? .87:.51)*move;
+  s.yaw=s.orbit+side*(.055+.052*sin(.52*u)-.08*turn)*fly;
+  s.boost=boost*fly;
+  s.elevation=(form===3 ? -.051:form===4 ? .073:.009)+.024*cos(u*.45)*fly;
+  s.bank=bank*fly*enter;
+  s.tilt=tilt*fly+.011*move;
+  s.lean=lean*fly;
+  s.nod=nod*fly;
+  s.gesture=gesture*fly;
+  s.x+=w*fly*((tall ? .48:1)*x*enter-.038*sin(t*.235-1)*enter*(tall ? .016/.038:1)
+    +.117*(1-side)*(1-enter));
+  s.y+=h*fly*(y*enter+.036*turn-s.lift*.52);
+  s.span*=1+(distance-1)*fly;
 }
 
 function aimFlightCamera(camera,shot,frameHeight) {

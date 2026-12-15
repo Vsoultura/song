@@ -118,16 +118,16 @@ function buildMaiden(T,map) {
     const raise=easeRange(cast,.17,.82);
     const offer=easeRange(cast,.33,.95);
     const lead=sin(t*.56+.6)*(1-raise);
-    const upperAngle=.042+.039*lead-.067*prepare+.182*raise;
-    const foreAngle=-.135+.079*lead+.036*breath-.091*prepare+.464*raise;
+    const upperAngle=.042+.039*lead-.067*prepare+.182*raise+.43*shot.gesture;
+    const foreAngle=-.135+.079*lead+.036*breath-.091*prepare+.464*raise+.57*shot.gesture;
     group.rotation.y=yaw;
     pose(torso,null,.014*breath+.04*boost,-.055*move+.042*sin(.39*t),
-      -.018-.058*boost+.014*sin(t*.84)+.028*move);
+      -.018-.058*boost+.014*sin(t*.84)+.028*move+shot.lean);
     pose(neck,torso,.034*wind+.115*move,.1*sin(.36*t+.6)-.087*move,
-      .054+.044*sin(.68*t)+.048*boost-.101*raise);
+      .054+.044*sin(.68*t)+.048*boost-.101*raise+shot.nod);
     pose(shoulder,torso,-.034+.048*raise,-.132*raise,upperAngle);
     pose(elbow,shoulder,-.112*offer,-.061-.224*raise,foreAngle);
-    pose(wrist,elbow,.021*sin(t*1.43)-.077*offer,.042*wind,.055-.053*lead-.307*offer);
+    pose(wrist,elbow,.021*sin(t*1.43)-.077*offer,.042*wind,.055-.053*lead-.307*offer-.61*shot.gesture);
     anchors.palm.copy(palm).applyMatrix4(wrist.matrix);
     anchors.head.copy(face).applyMatrix4(neck.matrix);
     anchors.pin.copy(pin).applyMatrix4(neck.matrix);

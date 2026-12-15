@@ -26,9 +26,10 @@ function createFlight(canvas) {
   const vista = $(".live-art");
   const root=document.documentElement;
   const castKey=$("#castKey");
-  const dancer=new Image();
-  const studio=createSkyStage(dancer,refresh),spell=createSpell();
-  let time=0,travel=0,strength=0,casting=false,autoTime=0,due=33;
+  const wardrobe=createWardrobe(refresh);
+  const studio=createSkyStage(refresh),spell=createSpell();
+  let look,previousView,fromView,blend=1;
+  let time=0,travel=0,strength=0,casting=false;
   let lastWheel=-Infinity;
   const mist = new Image();
   let fallbackBlade;
@@ -45,10 +46,8 @@ function createFlight(canvas) {
     if(ctx && !document.hidden) draw(0,true);
   }
   function preload() {
-    if (dancer.src) return;
-    mist.src="assets/clouds.webp";
-    dancer.addEventListener("load",refresh,{once:true});
-    dancer.src=moonSilk;
+    if(!mist.src) mist.src="assets/clouds.webp";
+    wardrobe.preload();
   }
 
   function sizeBuffer() {
@@ -60,6 +59,7 @@ function createFlight(canvas) {
   }
   function resize() {
     preload();
+    wardrobe.start();
     w=canvas.clientWidth;
     h=canvas.clientHeight;
     edge=Math.min(w,h);
@@ -173,7 +173,7 @@ function createFlight(canvas) {
     const {tip,hilt,tail}=points;
     const length=Math.hypot(tip.x-hilt.x,tip.y-hilt.y);
     const width=length*.048;
-    const power=.83-.55*shot.move;
+    const power=(.83-.55*shot.move)*shot.visibility;
     ctx.save();
     ctx.translate(hilt.x,hilt.y);
     ctx.rotate(Math.atan2(tip.y-hilt.y,tip.x-hilt.x));
@@ -199,33 +199,37 @@ function createFlight(canvas) {
     ctx.restore();
     ctx.save();
     ctx.globalCompositeOperation="lighter";
-    glow(glints.ice,tail.x,tail.y,width,.75);
-    glow(glints.ice,tip.x,tip.y,width*1.81,.83);
-    glow(glints.ice,tip.x,tip.y,width*2.25,.9,1.33);
-    glow(glints.ice,tip.x,tip.y,1.22,.76,width);
+    glow(glints.ice,tail.x,tail.y,width,.75*shot.visibility);
+    glow(glints.ice,tip.x,tip.y,width*1.81,.83*shot.visibility);
+    glow(glints.ice,tip.x,tip.y,width*2.25,.9*shot.visibility,1.33);
+    glow(glints.ice,tip.x,tip.y,1.22,.76*shot.visibility,width);
     ctx.restore();
   }
 
   // WebGL 不可用时保持同一人设、脚底接触点和施法光源。
   function drawRest(shot,magic,t) {
     const {x,y,span,bank}=shot;
-    const scale=span/1531;
+    const dancer=look.image,art=riderArt(look.asset);
+    const [cx,footY]=art.base,cy=footY-765,scale=span/1531;
     fallbackBlade ||= swordArt(false);
-    const foot=x+Math.sin(bank)*span*.5;
-    const level=y+Math.cos(bank)*span*.5;
-    const a=.071-bank;
-    const d=span*(.58-.181*shot.move);
+    const below=((art.seat || footY)-cy)*scale;
+    const foot=x+Math.sin(bank)*below;
+    const level=y+Math.cos(bank)*below;
+    const angle=shot.form ? shot.tilt+.065:.071;
+    const a=(shot.side===1 ? angle:Math.PI-angle)-bank;
+    const reach=shot.form===5 ? .23:art.seat ? .64:.58;
+    const d=span*(reach*(1-shot.move)+.399*shot.move);
     function along(k) {
       return {x:foot+k*d*Math.cos(a),y:level+k*d*Math.sin(a)+.012*span};
     }
     function onArt(px,py) {
-      const dx=(px-532)*scale,dy=(py-766)*scale;
+      const dx=(px-cx)*scale,dy=(py-cy)*scale;
       return {x:x+dx*Math.cos(bank)+dy*Math.sin(bank),y:y-dx*Math.sin(bank)+dy*Math.cos(bank)};
     }
-    const palm=onArt(948,510);
+    const palm=onArt(...art.palm);
     if(magic>0) spell.backdrop(ctx,w,h,t,magic,shot.tall,palm);
     ctx.save();
-    ctx.globalAlpha=1;
+    ctx.globalAlpha=shot.visibility;
     ctx.globalCompositeOperation="source-over";
     ctx.translate(foot,level+.012*span);
     ctx.rotate(a);
@@ -233,18 +237,82 @@ function createFlight(canvas) {
     ctx.restore();
     ctx.save();
     ctx.globalCompositeOperation="source-over";
-    ctx.globalAlpha=1;
+    ctx.globalAlpha=shot.visibility;
     ctx.translate(x,y);
     ctx.rotate(-bank);
-    ctx.drawImage(dancer,-532*scale,-766*scale,1024*scale,1536*scale);
+    ctx.drawImage(dancer,-cx*scale,-cy*scale,1024*scale,1536*scale);
     ctx.restore();
-    return {tip:along(1),hilt:along(-.68),tail:along(-1),head:onArt(557,151),palm};
+    return {tip:along(1),hilt:along(-.68),tail:along(-1),head:onArt(...art.focus),palm};
   }
 
-  function cast(on,automatic=false) {
+  // 剑式切换时灵光沿交错弧线收拢。位置独立于起止机位，换向时光心不会跳动。
+  function changeover(phase,hero) {
+    const opacity=Math.sin(phase*Math.PI)**2;
+    const size=edge*(tall ? .96:.82);
+    const x=w*(tall ? .492:.55+Math.max(0,1.52-w/h)*.13), y=h*(tall ? .37:.47);
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(-.29);
+    ctx.globalCompositeOperation="lighter";
+    const burst=opacity**4;
+    glow(glints.ice,0,0,size*.57,opacity*.9,size*.83);
+    glow(glints.gold,0,0,size*.133,burst,size*.76);
+    glow(glints.ice,0,0,size*.71,burst,size*.012);
+    ctx.strokeStyle=riders[hero].hue;
+    for(let j=0;j<3;j++) {
+      ctx.rotate(tau/3);
+      for(let k=0;k<4;k++) {
+        const a=phase*3.8+.14*k-.7;
+        const r=size*(.49+.026*k)*(.85+.29*Math.cos(phase*tau));
+        const ry=r*(.4+k*.034);
+        ctx.globalAlpha=opacity*(.86-.18*k);
+        ctx.lineWidth=k ? 1:2.2;
+        ctx.beginPath();
+        ctx.ellipse(0,0,r,ry,0,a-2.21,a);
+        ctx.stroke();
+        glow(k%2 ? glints.ice:glints.gold,Math.cos(a)*r,Math.sin(a)*ry,size*.07,opacity);
+      }
+    }
+    for(let i=0;i<54;i++) {
+      const {x,z,a,b}=seeds[i];
+      const theta=a+phase*3.7,r=size*(.08+x*.49)*(1.4-opacity*.62);
+      glow(i%3 ? glints.gold:glints.ice,Math.sin(theta)*r,Math.cos(theta)*r,size*(.009+.03*z),opacity*(.5+b));
+    }
+    ctx.restore();
+  }
+
+  // 花雨绕行两周，花瓣随远近改变投影大小，避开人脸。
+  function blossoms(shot,t) {
+    const power=shot.visibility*(1-shot.move)*shot.enter;
+    ctx.save();
+    ctx.globalCompositeOperation="source-over";
+    for(let i=0;i<67;i++) {
+      const s=seeds[i],u=fract(s.z+.155*t);
+      const a=2*tau*u+.81*s.a-.42*t;
+      const near=.82+.36*Math.sin(a);
+      const x=shot.x+shot.span*((.26+s.x*.36)*Math.cos(a)-.05);
+      const y=shot.y+shot.span*(.63-1.16*u+.067*Math.sin(a));
+      if(u>.66 && Math.abs(x-shot.x)<shot.span*.21) continue;
+      const r=shot.span*(.005+.016*s.b)*near;
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.rotate(a+s.a+.43*t);
+      ctx.scale(r,r*(.62+.38*Math.sin(4*t+s.a)));
+      ctx.globalAlpha=clamp(power*near*Math.sin(Math.PI*u)**.55);
+      ctx.fillStyle=i%3===0 ? "#ffe1cc":i%3===1 ? "#ff94b5":"#ffc3df";
+      ctx.beginPath();
+      ctx.moveTo(-1,0);
+      ctx.bezierCurveTo(-.5,-.74,.52,-.94,1,-.58);
+      ctx.quadraticCurveTo(.83,.7,-1,0);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function cast(on) {
     if (casting===on) return;
     casting=on;
-    autoTime=automatic ? 9.05:0;
     root.classList.toggle("casting",on);
     castKey.setAttribute("aria-pressed",String(on));
     const title=on ? "收剑":"万剑齐发";
@@ -253,8 +321,6 @@ function createFlight(canvas) {
     castKey.querySelector("span").textContent=title;
     if (on) {
       spell.open(tall);
-      due=clock+lap-((clock-33+lap)%lap);
-      if (due-clock<16) due+=lap;
     } else {
       spell.close();
       if (document.activeElement===castKey) $("#broadcast").focus({preventScroll:true});
@@ -267,7 +333,6 @@ function createFlight(canvas) {
       if (performance.now()-lastWheel<380) return;
       lastWheel=performance.now();
     }
-    autoTime=0;
     if (action==="pause") spell.pause();
     else spell.move(amount);
     if (reducedMotion.matches) draw(0,true);
@@ -280,7 +345,6 @@ function createFlight(canvas) {
     if (!force) {
       if (!casting && !strength) clock+=dt;
       time+=dt;
-      if (autoTime>0 && (autoTime-=dt)<=0) cast(false);
       if (casting) spell.update(strength>.75 ? dt:0,tall);
       last=now;
       // 每五秒统计一次实际帧率，渲染吃紧时降档。只保留计数，不存帧历史。
@@ -299,21 +363,42 @@ function createFlight(canvas) {
     const calm=reducedMotion.matches;
     const t=calm ? 6:time;
     strength=calm ? Number(casting):clamp(strength+(casting?1/2.16:-1/1.88)*dt);
-    const shot=flightShot(calm ? 6:clock,w,h,strength);
+    const entry=wardrobe.frame(dt);
+    if(look && look.form!==entry.form) {
+      if(!casting) clock=6;
+      fromView=previousView;
+      blend=calm || !fromView ? 1:0;
+    }
+    look=entry;
+    const shot=flightShot(calm ? 6:clock,w,h,strength,entry.form);
+    const phase=wardrobe.phase;
+    shot.visibility=easeRange(Math.abs(phase-.5),.035,.34);
     const magic=easeRange(strength,.55,.96);
     travel+=dt*(.97+shot.boost*1.65)*(1-shot.move*.85);
     ctx.clearRect(0,0,w,h);
-    const zoom=1.057+.065*shot.boost+.086*(1-shot.enter)+.074*shot.turn;
-    const shift=tall?0:(.103+.182*shot.turn-.025*shot.boost)*w;
-    vista.style.transform="translate3d("+shift+"px,"+(-62*shot.lift)+"%,0) scale("+zoom+")";
+    // 人物在交错光带中换姿，远处的月亮和近处的云仍然连续经过镜头。
+    let view=shot;
+    blend=calm ? 1:Math.min(1,blend+dt/.68);
+    if(blend<1) {
+      view={...shot};
+      for(const key of ["x","y","orbit","elevation","turn","boost","lift","enter"]) {
+        view[key]=fromView[key]+(shot[key]-fromView[key])*easeRange(blend);
+      }
+    }
+    previousView=view;
+    const zoom=1.057+.065*view.boost+.086*(1-view.enter)+.074*view.turn;
+    const shift=tall?0:(.103+.182*view.turn-.025*view.boost)*w;
+    vista.style.transform="translate3d("+shift+"px,"+(-62*view.lift)+"%,0) scale("+zoom+")";
     heavens(t);
-    slipstream(shot,false);
-    let anchors=studio.frame(w,h,t,shot,strength,canvas.width/w,density<1);
+    slipstream(view,false);
+    let anchors=studio.frame(w,h,t,shot,strength,canvas.width/w,density<1,entry);
     if(anchors && magic>0) spell.backdrop(ctx,w,h,t,magic,tall,anchors.palm);
-    if(!anchors && dancer.naturalWidth) anchors=drawRest(shot,magic,t);
+    if(!anchors && entry.image.naturalWidth) anchors=drawRest(shot,magic,t);
     const origin=anchors?.palm || {x:shot.x,y:shot.y};
     if (anchors) wake(anchors,t,shot);
-    slipstream(shot,true,anchors?.head);
+    slipstream(view,true,anchors?.head);
+    if(entry.form===6 && strength<.8) blossoms(shot,t);
+    if(phase<1) changeover(phase,entry.hero);
     if (strength>.28) {
       const a=easeRange(strength,.28,.81),r=a*edge*(.073+.009*Math.sin(t*4));
       ctx.save();
@@ -337,7 +422,9 @@ function createFlight(canvas) {
   }
 
   function release() {
-    ctx=null;
+    ctx=look=previousView=fromView=null;
+    blend=1;
+    wardrobe.stop();
     studio.release();
     if(root.classList.contains("live")) {
       if (casting) cast(false);
@@ -348,15 +435,8 @@ function createFlight(canvas) {
   }
   function enter(animated) {
     clock=animated ? -1.95 : 6;
-    due=33;
     travel=time=0;
     resize();
   }
-  function autoCast() {
-    if (!casting && !strength && !reducedMotion.matches && clock>=due) {
-      if(clock-due<2.5 && $("#searchPane").hidden) cast(true,true);
-      else due+=lap;
-    }
-  }
-  return {preload,enter,draw,resize,release,idle,autoCast,control,get casting(){return casting;}};
+  return {preload,enter,draw,resize,release,idle,control,get casting(){return casting;}};
 }

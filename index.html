@@ -13,22 +13,24 @@
   <link rel="stylesheet" href="live.css?v=10">
   <script defer src="songs.js?v=10"></script>
   <script defer src="catalog.js?v=10"></script>
-  <script defer src="app.js?v=10"></script>
+  <script defer src="app.js?v=15"></script>
   <script defer src="stage.js?v=10"></script>
   <script defer src="games.js?v=10"></script>
   <script defer src="poster.js?v=10"></script>
   <script defer src="lake.js?v=10"></script>
-  <script defer src="motion.js?v=14"></script>
+  <script defer src="wardrobe.js?v=15"></script>
+  <script defer src="motion.js?v=15"></script>
   <script defer src="assets/vendor/three.min.js?v=10"></script>
-  <script defer src="assets/moon-silk.js?v=14"></script>
+  <script defer src="assets/moon-silk.js?v=15"></script>
   <script defer src="spirit.js?v=10"></script>
-  <script defer src="silk.js?v=14"></script>
-  <script defer src="maiden.js?v=14"></script>
-  <script defer src="sky-stage.js?v=14"></script>
+  <script defer src="silk.js?v=15"></script>
+  <script defer src="maiden.js?v=15"></script>
+  <script defer src="riders.js?v=15"></script>
+  <script defer src="sky-stage.js?v=15"></script>
   <script defer src="spell.js?v=10"></script>
-  <script defer src="flight.js?v=14"></script>
-  <script defer src="live.js?v=10"></script>
-  <link rel="stylesheet" href="scene.css?v=14">
+  <script defer src="flight.js?v=15"></script>
+  <script defer src="live.js?v=15"></script>
+  <link rel="stylesheet" href="scene.css?v=15">
   <script defer src="scene.js?v=10"></script>
   <script defer src="arrival.js?v=10"></script>
 </head>
@@ -65,6 +67,22 @@
     <div class="live-glow" aria-hidden="true"></div>
     <div class="live-mask"><div id="liveTrack"></div></div>
   </section>
+  <div id="flightControls" role="group" aria-label="御剑飞行">
+    <button type="button" id="riderKey" class="sky-dial" aria-label="切换仙子">
+      <canvas width="144" height="144" aria-hidden="true"></canvas>
+      <span class="dial-marks" aria-hidden="true"></span>
+      <b>月华</b><small>切换仙子</small>
+    </button>
+    <button type="button" id="stanceKey" class="sky-dial" aria-label="切换剑式">
+      <span class="dial-marks" aria-hidden="true"></span>
+      <svg viewBox="0 0 42 26" aria-hidden="true">
+        <path fill="currentColor" d="m7 18 7-5 19-9 7-1-5 5-20 9-8 1Z"/>
+        <path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="m3 21 11-6M10 10q4.5 6 5 12M2 15q13-11 24-12M21 21q10-4 18-11"/>
+      </svg>
+      <b>御风</b><small>切换剑式</small>
+    </button>
+    <span id="flightStatus" role="status" class="sr"></span>
+  </div>
   <button type="button" id="castKey" aria-pressed="false" aria-label="万剑齐发" title="万剑齐发">
     <svg viewBox="0 0 28 36" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true">
       <path d="M14 1 17 8 15.5 24 14 26 12.5 24 11 8Z" fill="#c8faff"/><path d="M14 6V24" stroke="#579fc1"/>
