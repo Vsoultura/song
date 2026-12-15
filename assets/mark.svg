@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="#ffcfda">
+ <path d="M32 3.9a20.7 20.7 0 1 0 11.9 26.7A19.3 19.3 0 0 1 8.3 22.2C8.3 10.3 19.6 1 32 3.9Z"/>
+ <g transform="translate(29,22) rotate(-22)">
+  <defs><path id="p" d="M0-1C-8-6-5-14-1-14L0-12.5 1-14C5-14 8-6 0-1Z"/></defs>
+  <use href="#p"/><use href="#p" transform="rotate(72)"/><use href="#p" transform="rotate(144)"/><use href="#p" transform="rotate(216)"/><use href="#p" transform="rotate(288)"/>
+  <circle r="2.3" fill="#ffe3af"/>
+ </g>
+ <path d="M14 11Q14 16 18 16Q14 16 14 21Q14 16 10 16Q14 16 14 11M41 1Q41 6 45 6Q41 6 41 11Q41 6 37 6Q41 6 41 1"/>
+</svg>
