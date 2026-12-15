@@ -60,7 +60,7 @@ function buildRider(T,map,asset) {
     return new T.Vector3((x-center)*k,765+(art.base[1]-765-y)*k,z);
   }
   const vertices=[],uv=[],colors=[],indices=[];
-  const nx=103,ny=156;
+  const nx=61,ny=94;
   for(let row=0;row<=ny;row++) for(let col=0;col<=nx;col++) {
     const x=1024*col/nx,y=1536*row/ny,px=forward(x);
     const k=vertices.length;

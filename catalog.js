@@ -32,6 +32,7 @@ function restoreSession(saved, songs) {
   return {
     drawn: [...new Set(drawn.filter(title => valid.has(title)))],
     sound: saved?.sound === true,
+    lightEffects: saved?.lightEffects === true,
     pace: [0.5, 1, 2].includes(saved?.pace) ? saved.pace : 1
   };
 }

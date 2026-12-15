@@ -4,17 +4,27 @@
 function createSkyStage(refresh) {
   const T=window.THREE;
   let canvas,renderer,camera,scene,maiden,blade,trail,flare,light,butterfly;
-  let failed=!T,size=0,aura,asset;
+  let failed=!T,size=0,aura,asset,staged,displayHeight=0;
   const aspect=1.42;
   const tmp=T && new T.Vector3();
   const anchors={};
   for(const k of ["tip","tail","hilt","palm","head"]) anchors[k]={x:0,y:0};
 
-  function setup() {
+  function targetHeight(w,h,tall) {
+    return Math.min(h*(tall ? .77:1.115),w*(tall ? 1.51:1.16));
+  }
+  function renderHeight(dh,tier) {
+    const ratio=Math.min(2,Math.max(1.35,devicePixelRatio||1))*[1,.86,.72,.6][tier];
+    return Math.min([1248,1088,896,736][tier],Math.max(448,Math.ceil(dh*ratio/32)*32));
+  }
+  function setup(pixels) {
     if(!renderer) {
       canvas=document.createElement("canvas");
       canvas.setAttribute("aria-hidden","true");
       canvas.id="immortal";
+      // 在创建 WebGL 上下文之前定好大小，避免第一帧上传后再分配缓冲区。
+      canvas.width=Math.round(pixels*aspect);
+      canvas.height=size=pixels;
       try {
         const gl=canvas.getContext("webgl2",{alpha:true,antialias:false,premultipliedAlpha:true});
         if(!gl) {failed=true;return;}
@@ -37,7 +47,6 @@ function createSkyStage(refresh) {
         refresh();
       });
     }
-    if(!canvas.isConnected) $("#lakeLight").after(canvas);
     renderer.setClearColor(0,0);
     camera=new T.PerspectiveCamera(18,aspect,80,90000);
     scene=new T.Scene();
@@ -59,8 +68,36 @@ function createSkyStage(refresh) {
     aura.add(flare,light);
     butterfly=buildButterfly(T,aura,material);
   }
-  // 同一画布、机位、披帛、灵蝶与飞剑贯穿所有剑式，只置换人物网格与贴图。
+  function build(entry) {
+    const map=new T.Texture(entry.image);
+    if(window.ImageBitmap && entry.image instanceof ImageBitmap) {
+      // ImageBitmap 上传不接受 WebGL 的垂直翻转，直接在纹理坐标中处理。
+      map.flipY=false;
+      map.repeat.y=-1;
+      map.offset.y=1;
+    }
+    map.colorSpace=T.SRGBColorSpace;
+    map.needsUpdate=true;
+    return {...buildRider(T,map,entry.asset),asset:entry.asset,map};
+  }
+  // 只为当前将要切入的一人保留备用网格。换装光圈进行时提前把纹理交给显卡。
+  function prepare(entry) {
+    if(staged) {
+      dispose(staged.group);
+      staged=null;
+    }
+    if(!entry || failed || !maiden || asset===entry.asset || document.hidden) return;
+    const next=staged=build(entry);
+    requestAnimationFrame(()=>{
+      if(next!==staged || failed || document.hidden) return;
+      renderer.initTexture(next.map);
+      renderer.compile(next.group,camera,scene);
+    });
+  }
   function dress(entry) {
+    const next=staged?.asset===entry.asset ? staged:build(entry);
+    if(staged===next) staged=null;
+    else if(staged) prepare(null);
     if(maiden) {
       maiden.group.remove(aura);
       scene.remove(maiden.group);
@@ -68,11 +105,7 @@ function createSkyStage(refresh) {
     }
     asset=entry.asset;
     const art=riderArt(asset);
-    const map=new T.Texture(entry.image);
-    map.colorSpace=T.SRGBColorSpace;
-    map.anisotropy=4;
-    map.needsUpdate=true;
-    maiden=buildRider(T,map,asset);
+    maiden=next;
     maiden.group.add(aura);
     scene.add(maiden.group);
     blade.group.scale.setScalar(art.seat ? 975:872);
@@ -81,15 +114,15 @@ function createSkyStage(refresh) {
     trail.cloth.color.set(tint);
     light.material.color.set(tint);
   }
-  function frame(w,h,t,shot,cast,density,low,entry) {
-    if(failed || !entry.image.naturalWidth) return;
-    if(!scene) setup();
-    if(!scene) return;
-    if(!maiden || asset!==entry.asset) dress(entry);
+  function frame(w,h,t,shot,cast,tier,entry) {
+    if(failed || !entry.image.width) return;
     const {x,y,tall,move,tilt,boost}=shot;
-    const dh=Math.min(h*(tall ? .77:1.115),w*(tall ? 1.51:1.16));
-    const ratio=low ? 1.09:Math.max(1.35,density);
-    const pixels=Math.min(low ? 992:1248,Math.max(448,Math.ceil(dh*ratio/32)*32));
+    const dh=targetHeight(w,h,tall);
+    const pixels=renderHeight(dh,tier);
+    if(!scene) setup(pixels);
+    if(!scene) return;
+    if(!canvas.isConnected) $("#lakeLight").after(canvas);
+    if(!maiden || asset!==entry.asset) dress(entry);
     if(size!==pixels) {
       renderer.setSize(Math.round(pixels*aspect),pixels,false);
       size=pixels;
@@ -119,8 +152,11 @@ function createSkyStage(refresh) {
     project("hilt",blade.group,tmp.set(0,0,-.704));
     for(const name of ["head","palm"]) project(name,maiden.group,maiden.anchors[name]);
     canvas.style.transform="translate3d("+(x-dh*aspect/2)+"px,"+(y-dh/2)+"px,0)";
-    canvas.style.width=dh*aspect+"px";
-    canvas.style.height=dh+"px";
+    if(displayHeight!==dh) {
+      displayHeight=dh;
+      canvas.style.width=dh*aspect+"px";
+      canvas.style.height=dh+"px";
+    }
     return anchors;
   }
   function dispose(group) {
@@ -135,6 +171,7 @@ function createSkyStage(refresh) {
     resources.forEach(r=>r.dispose());
   }
   function release() {
+    prepare(null);
     if(!scene) return;
     dispose(scene);
     renderer.renderLists.dispose();
@@ -143,5 +180,5 @@ function createSkyStage(refresh) {
     size=0;
     scene=camera=maiden=blade=flare=light=trail=butterfly=aura=null;
   }
-  return {frame,release};
+  return {prepare,frame,release};
 }

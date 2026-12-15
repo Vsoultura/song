@@ -9,9 +9,10 @@ function paintMoonGate(canvas,lake,sword) {
   const dust=Array.from({length:146},()=>({
     x:Math.random(),y:Math.random(),z:Math.random(),a:Math.random()*tau
   }));
-  let w,h,unit,ratio,length,water,angle,distance,reach,shade;
+  const still=document.createElement("canvas");
+  let w,h,unit,length,water,angle,distance,reach,panoramaSource,bank;
 
-  function resize(width,height) {
+  function resize(width,height,tier) {
     w=width;
     h=height;
     unit=min(h,w*1.7);
@@ -20,29 +21,44 @@ function paintMoonGate(canvas,lake,sword) {
     angle=-Math.atan2(h*.48,w*.89);
     distance=(w*cos(angle)-h*sin(angle))*.5;
     reach=(h*cos(angle)-w*sin(angle))*.5;
-    ratio=min(devicePixelRatio||1,2,Math.sqrt(1940000/(w*h)));
+    const pixels=[1940000,1510000,1120000,890000][tier];
+    const ratio=min(devicePixelRatio||1,2,Math.sqrt(pixels/(w*h)));
     canvas.width=Math.round(w*ratio);
     canvas.height=Math.round(h*ratio);
     c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
-    shade=c.createRadialGradient(w/2,h*.48,unit*.035,w/2,h*.48,Math.hypot(w,h)*.54);
-    shade.addColorStop(0,"#07163854");
-    shade.addColorStop(.46,"#0a244113");
-    shade.addColorStop(1,"#0409258c");
+    panoramaSource=null;
   }
 
   function light(img,x,y,rx,ry,opacity) {
     c.globalAlpha=min(1,max(0,opacity));
     c.drawImage(img,x-rx,y-ry,2*rx,2*ry);
   }
-  function panorama(t) {
+  function landscape() {
+    still.width=canvas.width;
+    still.height=canvas.height;
+    const ink=still.getContext("2d",{alpha:false});
+    ink.setTransform(still.width/w,0,0,still.height/h,0,0);
     const scale=max(w/lake.naturalWidth,h/lake.naturalHeight);
     const wide=lake.naturalWidth>lake.naturalHeight;
     const dw=lake.naturalWidth*scale,dh=lake.naturalHeight*scale;
     const x=(w-dw)*.5,y=(h-dh)*min(wide ? .42:.36,.25+.20*h/dh);
+    ink.drawImage(lake,x,y,dw,dh);
+    const shade=ink.createRadialGradient(w/2,h*.48,unit*.035,w/2,h*.48,Math.hypot(w,h)*.54);
+    shade.addColorStop(0,"#07163854");
+    shade.addColorStop(.46,"#0a244113");
+    shade.addColorStop(1,"#0409258c");
+    ink.fillStyle=shade;
+    ink.fillRect(0,0,w,h);
+    bank=y+dh*(wide ? .58:.546);
+    panoramaSource=lake.currentSrc;
+  }
+  function panorama(t) {
+    // 静态远山与渐变只在底图或尺寸变化时合成，水纹从已经着色的湖面取样。
+    if(panoramaSource!==lake.currentSrc) landscape();
     c.globalAlpha=1;
-    c.drawImage(lake,x,y,dw,dh);
+    c.drawImage(still,0,0,w,h);
+    const sx=still.width/w,sy=still.height/h;
     // 只对水中的竖向反光取样，远岸不随近处波纹移动。
-    const bank=y+dh*(wide ? .58:.546);
     for(let i=0;i<43;i++) {
       const u=fract(i*.618+t*.031), ripple=u*u;
       const py=bank+(h-bank)*ripple;
@@ -50,12 +66,10 @@ function paintMoonGate(canvas,lake,sword) {
       const height=1+(1.3+1.5*sin(i*12))*ripple;
       const dx=unit*(.004+.014*ripple)*sin(i+2.5*t);
       c.globalAlpha=.45*sin(PI*u);
-      c.drawImage(lake,(w*.5-x-width)/scale,(py-y)/scale,2*width/scale,height/scale,
+      c.drawImage(still,(w*.5-width)*sx,py*sy,2*width*sx,height*sy,
         w*.5-width+dx,py,2*width,height);
     }
     c.globalAlpha=1;
-    c.fillStyle=shade;
-    c.fillRect(0,0,w,h);
   }
 
   function atmosphere(t,opening) {
@@ -338,7 +352,6 @@ function paintMoonGate(canvas,lake,sword) {
   }
   function draw(t,age,hover) {
     if(!lake.naturalWidth || !sword.naturalWidth) return false;
-    c.clearRect(0,0,w,h);
     panorama(t);
     const pull=easeRange(age,.02,.71);
     ripples(t,pull);
@@ -349,5 +362,9 @@ function paintMoonGate(canvas,lake,sword) {
     if(age>.63) partSky(age);
     return true;
   }
-  return {resize,draw};
+  function release() {
+    canvas.width=canvas.height=still.width=still.height=0;
+    panoramaSource=null;
+  }
+  return {resize,draw,release};
 }

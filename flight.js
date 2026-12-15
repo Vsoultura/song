@@ -26,15 +26,15 @@ function createFlight(canvas) {
   const vista = $(".live-art");
   const root=document.documentElement;
   const castKey=$("#castKey");
-  const wardrobe=createWardrobe(refresh);
   const studio=createSkyStage(refresh),spell=createSpell();
+  const wardrobe=createWardrobe(refresh,studio.prepare);
+  const cadence=createCadence();
   let look,previousView,fromView,blend=1;
   let time=0,travel=0,strength=0,casting=false;
-  let lastWheel=-Infinity;
+  let lastWheel=-Infinity,vistaZoom=0;
   const mist = new Image();
   let fallbackBlade;
-  let ctx, w, h, edge, tall, last = -Infinity, clock = 0, density = 1;
-  let limit = 1000/30, count = 0, sampleStart = 0;
+  let ctx, w, h, edge, tall, last = -Infinity, clock = 0, tier=0;
   const tau = Math.PI*2;
   const fract = n => n-Math.floor(n);
   const clamp = n => Math.max(0,Math.min(1,n));
@@ -46,12 +46,20 @@ function createFlight(canvas) {
     if(ctx && !document.hidden) draw(0,true);
   }
   function preload() {
-    if(!mist.src) mist.src="assets/clouds.webp";
+    if(!mist.src) {
+      mist.src="assets/clouds.webp";
+      const mountains=new Image();
+      mountains.src="assets/vault.webp";
+      mountains.decode().catch(()=>{});
+    }
     wardrobe.preload();
   }
 
   function sizeBuffer() {
-    const ratio = Math.min(devicePixelRatio || 1,2,Math.sqrt(2250000/(w*h)))*density;
+    tier=cadence.tier;
+    // 云雾和光粒单独缩放，人物贴图与两列歌名不经过这张画布。
+    const pixels=[1800000,1200000,820000,510000][tier];
+    const ratio = Math.min(devicePixelRatio || 1,2,Math.sqrt(pixels/(w*h)));
     const pw=Math.max(1,Math.floor(w*ratio)), ph=Math.max(1,Math.floor(h*ratio));
     if (canvas.width!==pw) canvas.width=pw;
     if (canvas.height!==ph) canvas.height=ph;
@@ -70,7 +78,7 @@ function createFlight(canvas) {
     sizeBuffer();
     if(casting) spell.update(0,tall);
     last=-Infinity;
-    count=sampleStart=0;
+    cadence.reset();
     draw(0,true);
   }
   function glow(sprite,x,y,r,alpha,ry=r) {
@@ -80,7 +88,8 @@ function createFlight(canvas) {
 
   function heavens(t) {
     ctx.globalCompositeOperation="lighter";
-    for (let i=0;i<100;i++) {
+    const stars=100-16*tier;
+    for (let i=0;i<stars;i++) {
       const s=seeds[i];
       const opacity = (.5+.5*Math.cos(t*(1+s.b*2)+s.a))**3;
       const r = (2+11*s.z*s.z)*Math.min(edge/640,1.5);
@@ -118,8 +127,10 @@ function createFlight(canvas) {
     const unit=tall ? w:h;
     const lens=unit*1.45;
     const flow=1-shot.move*.93;
-    for (let i=0;i<seeds.length;i++) {
+    const particles=seeds.length-35*tier;
+    for (let i=0;i<particles;i++) {
       const s=seeds[i],cloud=i<15;
+      if(cloud && i>=15-tier*3) continue;
       const z=fract(s.z-travel/18)*18-9;
       const x=(s.x-.5)*10;
       const behind=x*sn+z*cs;
@@ -130,11 +141,12 @@ function createFlight(canvas) {
       const y=cloud ? -1.09-.33*s.y:1.83*(s.y-.5)*2+.16*Math.sin(time*.78+s.a);
       const py=shot.y+(behind*shot.elevation-y)*lens*near;
       const radius=cloud ? 5.3*lens*near:(.011+.025*s.b)*lens*near;
-      if(px< -radius || px>w+radius || py< -radius || py>h+radius) continue;
+      const rx=cloud ? radius*.5:radius,ry=cloud ? radius*.135:radius;
+      if(px< -rx || px>w+rx || py< -ry || py>h+ry) continue;
       let a=flow*Math.min(1,9-Math.abs(z))*clamp((depth-.48)*1.6);
       if (front && face) a*=easeRange(Math.hypot(px-face.x,py-face.y),unit*.09,unit*.29);
       if (cloud) {
-        if (!mist.naturalWidth) continue;
+        if (!mist.naturalWidth || a<.01) continue;
         ctx.globalCompositeOperation="source-over";
         ctx.globalAlpha=.31*a;
         ctx.drawImage(mist,px-radius*.5,py-radius*.135,radius,radius*.27);
@@ -227,7 +239,7 @@ function createFlight(canvas) {
       return {x:x+dx*Math.cos(bank)+dy*Math.sin(bank),y:y-dx*Math.sin(bank)+dy*Math.cos(bank)};
     }
     const palm=onArt(...art.palm);
-    if(magic>0) spell.backdrop(ctx,w,h,t,magic,shot.tall,palm);
+    if(magic>0) spell.backdrop(ctx,w,h,t,magic,shot.tall,palm,tier);
     ctx.save();
     ctx.globalAlpha=shot.visibility;
     ctx.globalCompositeOperation="source-over";
@@ -340,26 +352,15 @@ function createFlight(canvas) {
   castKey.addEventListener("click",()=>cast(!casting));
 
   function draw(now,force=false) {
-    if (!ctx || (!force && (reducedMotion.matches || now-last<limit-1))) return;
+    if (!ctx || (!force && (reducedMotion.matches || !cadence.tick(now)))) return;
     const dt=!force && Number.isFinite(last) ? Math.min(90,now-last)*.001 : 0;
     if (!force) {
       if (!casting && !strength) clock+=dt;
       time+=dt;
       if (casting) spell.update(strength>.75 ? dt:0,tall);
       last=now;
-      // 每五秒统计一次实际帧率，渲染吃紧时降档。只保留计数，不存帧历史。
-      if (!sampleStart) sampleStart=now;
-      count++;
-      if (now-sampleStart>5000) {
-        if (count*1000/(now-sampleStart)<21 && density===1) {
-          density=.76;
-          limit=1000/20;
-          sizeBuffer();
-        }
-        sampleStart=now;
-        count=0;
-      }
     }
+    if(tier!==cadence.tier) sizeBuffer();
     const calm=reducedMotion.matches;
     const t=calm ? 6:time;
     strength=calm ? Number(casting):clamp(strength+(casting?1/2.16:-1/1.88)*dt);
@@ -386,14 +387,30 @@ function createFlight(canvas) {
       }
     }
     previousView=view;
+    // 低档把远山当前的缩放固定在布局尺寸上，只做整像素平移，避免每帧重采样整幅画。
     const zoom=1.057+.065*view.boost+.086*(1-view.enter)+.074*view.turn;
     const shift=tall?0:(.103+.182*view.turn-.025*view.boost)*w;
-    vista.style.transform="translate3d("+shift+"px,"+(-62*view.lift)+"%,0) scale("+zoom+")";
+    if(tier>=2) {
+      if(!vista.style.inset) {
+        vistaZoom=zoom;
+        vista.style.inset=(50-52*zoom)+"%";
+      }
+      const dpr=devicePixelRatio || 1;
+      const x=Math.round(shift*dpr)/dpr,y=Math.round(-.62*1.04*h*view.lift*dpr)/dpr;
+      vista.style.transform="translate3d("+x+"px,"+y+"px,0)";
+    } else {
+      if(vista.style.inset) vista.style.removeProperty("inset");
+      if(vistaZoom) {
+        vistaZoom+=(zoom-vistaZoom)*Math.min(1,dt*8);
+        if(Math.abs(zoom-vistaZoom)<.001) vistaZoom=0;
+      }
+      vista.style.transform="translate3d("+shift+"px,"+(-62*view.lift)+"%,0) scale("+(vistaZoom || zoom)+")";
+    }
     heavens(t);
     slipstream(view,false);
-    let anchors=studio.frame(w,h,t,shot,strength,canvas.width/w,density<1,entry);
-    if(anchors && magic>0) spell.backdrop(ctx,w,h,t,magic,tall,anchors.palm);
-    if(!anchors && entry.image.naturalWidth) anchors=drawRest(shot,magic,t);
+    let anchors=studio.frame(w,h,t,shot,strength,tier,entry);
+    if(anchors && magic>0) spell.backdrop(ctx,w,h,t,magic,tall,anchors.palm,tier);
+    if(!anchors && entry.image.width) anchors=drawRest(shot,magic,t);
     const origin=anchors?.palm || {x:shot.x,y:shot.y};
     if (anchors) wake(anchors,t,shot);
     slipstream(view,true,anchors?.head);
@@ -417,7 +434,7 @@ function createFlight(canvas) {
 
   function idle() {
     // 弹窗打开时暂停采样，避免把等待时间当成渲染缓慢。
-    sampleStart=count=0;
+    cadence.reset();
     last=-Infinity;
   }
 
@@ -426,11 +443,14 @@ function createFlight(canvas) {
     blend=1;
     wardrobe.stop();
     studio.release();
+    spell.release();
     if(root.classList.contains("live")) {
       if (casting) cast(false);
       strength=0;
     }
     canvas.width=canvas.height=0;
+    vistaZoom=0;
+    vista.style.removeProperty("inset");
     vista.style.removeProperty("transform");
   }
   function enter(animated) {

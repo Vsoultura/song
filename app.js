@@ -154,6 +154,8 @@ function guess() {
 function help() {
   show("使用说明", `<div class="help">
     <h3>月下歌单</h3><p>点击画面或按空格暂停、继续。滚轮和拖动可浏览，↑ 加速，↓ 减速。按 F 切换全屏。</p>
+    <h3>画面流畅度</h3><p>默认自动调节画质。直播时按 P 切换轻量特效，减少云雾和光粒，保留人物动作与剑阵。</p>
+    ${action("effects",state.lightEffects ? "恢复自动画质":"开启轻量特效")}
     <h3>搜索</h3><p>按 / 搜歌名、拼音、首字母或编号。搜索会限制抽歌范围，关闭搜索恢复完整歌单。</p>
     <h3>御剑飞行</h3><p>右下角点头像换仙子，点剑换动作。也可以沿圆环旋转、滚动鼠标滚轮，或聚焦后按方向键。人物和剑式分别记住，选「月华 · 御风」回到原版。</p>
     <h3>十二花令</h3><p>悬停或点开右上角玩法。随机一曲、喊停抽歌、命运转盘、九宫翻牌和唱法盲盒共享去重记录。本轮抽过三首即可解锁隐藏曲目。</p>
@@ -180,6 +182,10 @@ document.addEventListener("click", event => {
   switch (key) {
     case "close": panel.close(); break;
     case "help": help(); break;
+    case "effects":
+      liveShow.toggleEffects();
+      button.textContent=state.lightEffects ? "恢复自动画质":"开启轻量特效";
+      break;
     case "all": panel.close(); resetSearch(); break;
     case "choose": celebrate(song, {title:"弹幕三选一",again:"trio",againLabel:"下一组"}); break;
     case "copy": copyText(song.title); break;

@@ -12,11 +12,12 @@ const liveShow = (() => {
   let gesture;
   let shownHeight = 0, columns = 0, rowHeight = 0, offset = 0, loopLength = 0;
   let rows = [], glowing = [];
+  let lastHighlight;
   const lake = createLake($("#lakeLight"));
   const flight = createFlight($("#lakeLight"));
   if (root.classList.contains("opening")) flight.preload();
   let effects, frame, cleanup, resizing;
-  let suspended = false;
+  let suspended = false,standby=false;
 
   function makeRow(batch) {
     return `<div class="live-row">${batch.map(song =>
@@ -45,6 +46,7 @@ const liveShow = (() => {
     score.classList.toggle("still", fits);
     rows = [];
     glowing = [];
+    lastHighlight=null;
     if (fits) {
       offset = loopLength = 0;
       track.style.transform = "none";
@@ -73,8 +75,12 @@ const liveShow = (() => {
     if (!loopLength) return;
     track.style.transform = `translate3d(0,${-offset}px,0)`;
     const middle = (offset + shownHeight/2)/rowHeight-.5;
+    // 歌名位置始终跟随刷新，只有中心光晕发生可见变化时才重绘文字和阴影。
+    const highlight=Math.round(middle*48);
+    if(highlight===lastHighlight) return;
+    lastHighlight=highlight;
     const next = [];
-    for (const idx of [Math.floor(middle),Math.ceil(middle)]) {
+    for (let idx=Math.floor(middle);idx<=Math.ceil(middle);idx++) {
       const row = rows[idx];
       if (!row) continue;
       const intensity = .5 + .5*Math.cos(Math.PI*(idx-middle));
@@ -100,9 +106,22 @@ const liveShow = (() => {
     frame = requestAnimationFrame(step);
   }
 
-  function start() {
+  function play() {
+    if(frame!=null || standby || suspended) return;
+    lastTime=performance.now();
+    frame=requestAnimationFrame(step);
+  }
+
+  function start(prepareOnly=false) {
     const pure = location.hash === "#live";
-    if (running && root.classList.contains("live") === pure) return;
+    if (running && root.classList.contains("live") === pure) {
+      if(standby && !prepareOnly) {
+        standby=false;
+        play();
+      }
+      return;
+    }
+    standby=prepareOnly && !pure;
     if (panel.open) panel.close();
     if (running) petals.close();
     $("#toast").hidden = true;
@@ -118,10 +137,7 @@ const liveShow = (() => {
     if (pure) effects.resize();
     else flight.enter(root.classList.contains("opening"));
     if (document.hidden) suspend();
-    else if (frame==null && !suspended) {
-      lastTime = performance.now();
-      frame = requestAnimationFrame(step);
-    }
+    else play();
     layout(true);
     if (!root.classList.contains("opening")) view.focus({preventScroll:true});
   }
@@ -149,6 +165,13 @@ const liveShow = (() => {
     offset = offset < 0 && next < 0 && delta >= 0
       ? next : ((next%loopLength)+loopLength)%loopLength;
     paint();
+  }
+
+  function toggleEffects() {
+    state.lightEffects=!state.lightEffects;
+    save();
+    if(reducedMotion.matches && running && !suspended) effects.resize();
+    if(!root.classList.contains("live")) toast(state.lightEffects ? "已开启轻量特效":"已恢复自动画质");
   }
 
   back.addEventListener("click",leave);
@@ -185,6 +208,11 @@ const liveShow = (() => {
   window.addEventListener("keydown",e=>{
     if (!running || panel.open || root.classList.contains("opening") || root.classList.contains("menu-open")
         || e.target.matches("input,textarea") || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if(e.key.toLowerCase()==="p" && !e.repeat) {
+      e.preventDefault();
+      toggleEffects();
+      return;
+    }
     if (flight.casting && e.key.toLowerCase()!=="f") {
       if (e.key===" " && e.target.closest("button")) return;
       const action={"Escape":"close"," ":"pause","ArrowLeft":-1,"ArrowUp":-1,"ArrowRight":1,"ArrowDown":1}[e.key];
@@ -223,8 +251,7 @@ const liveShow = (() => {
     suspended=false;
     effects.resize();
     layout();
-    lastTime=performance.now();
-    frame=requestAnimationFrame(step);
+    play();
   }
   document.addEventListener("visibilitychange",()=>document.hidden?suspend():resume());
   window.addEventListener("pagehide",suspend);
@@ -241,5 +268,5 @@ const liveShow = (() => {
   window.addEventListener("popstate",syncRoute);
   reducedMotion.addEventListener("change",()=>{if (running && !suspended) effects.resize();});
   syncRoute();
-  return {open, start, refresh:()=>layout(true)};
+  return {open,start,toggleEffects,refresh:()=>layout(true)};
 })();

@@ -105,8 +105,8 @@ function buildMaiden(T,map) {
     group.add(mesh);
     parts.push({sleeve,verts,position});
   }
-  sew(false,94,187);
-  sew(true,52,122);
+  sew(false,52,104);
+  sew(true,32,82);
 
   const p=V(),q=V();
   const palm=rest(948,510,true),face=rest(557,151),pin=rest(507,73);

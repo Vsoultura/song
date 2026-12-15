@@ -11,12 +11,18 @@
   const welcome=$("#welcome"),salute=welcome.querySelector(".salute");
   const brand=$("#homeTools h1"),broadcast=$("#broadcast"),tools=$("#homeTools");
   const art=paintMoonGate(canvas,lake,sword);
+  const cadence=createCadence();
   const title=brand.cloneNode(true);
   title.removeAttribute("aria-label");
   welcome.append(title);
   const seal=title.querySelector(".song-seal");
   let w,h,to,from,frame,last=0,age=null,time=0,hover=0,near=false;
-  let started=false,closed=false,painted=false,calm=false;
+  let started=false,closed=false,painted=false,calm=false,tier;
+  // 月湖完全覆盖画面时预备首页的静止首帧和文字排版。点击之前不启动飞行循环。
+  broadcast.inert=tools.inert=true;
+  function prime() {
+    if(!closed && painted && age===null && !document.hidden) liveShow.start(true);
+  }
 
   function measure() {
     to=brand.getBoundingClientRect();
@@ -26,13 +32,13 @@
     w=gate.clientWidth;
     h=gate.clientHeight;
     if(!w || !h) return;
-    if(!enter.hidden) art?.resize(w,h);
+    tier=cadence.tier;
+    if(!enter.hidden) art?.resize(w,h,tier);
     if(started) measure();
     resume();
   }
   function open() {
     started=true;
-    broadcast.inert=tools.inert=true;
     liveShow.start();
     measure();
   }
@@ -47,7 +53,7 @@
     window.removeEventListener("hashchange",checkRoute);
     document.removeEventListener("visibilitychange",resume);
     reducedMotion.removeEventListener("change",resume);
-    canvas.width=canvas.height=0;
+    art?.release();
     gate.remove();
   }
   function checkRoute() {
@@ -73,13 +79,13 @@
     if(calm || !painted) enter.style.opacity=1-easeRange(age,0,calm ? .28:.85);
     else if(age>=1.74 && !enter.hidden) {
       enter.hidden=true;
-      canvas.width=canvas.height=0;
+      art?.release();
     }
   }
 
   function step(now) {
     if(!root.classList.contains("opening")) return finish();
-    if(!started && age===null && now-last<32 && painted && !reducedMotion.matches) {
+    if(!reducedMotion.matches && !cadence.tick(now)) {
       frame=requestAnimationFrame(step);
       return;
     }
@@ -95,9 +101,15 @@
       hover+=(Number(near)-hover)*Math.min(1,dt*6);
     }
     if(art && !enter.hidden && (!calm || age===null)) {
+      if(tier!==cadence.tier && age===null) {
+        tier=cadence.tier;
+        art.resize(w,h,tier);
+      }
       if(art.draw(time,age||0,hover) && !painted) {
         painted=true;
         enter.classList.add("painted");
+        if(window.requestIdleCallback) window.requestIdleCallback(prime,{timeout:500});
+        else setTimeout(prime,100);
       }
     }
     if(started) transition();
@@ -107,6 +119,7 @@
     cancelAnimationFrame(frame);
     if(closed || document.hidden) return;
     last=performance.now();
+    cadence.reset();
     if(age!==null && reducedMotion.matches) calm=true;
     frame=requestAnimationFrame(step);
   }

@@ -54,6 +54,7 @@ function createSpell() {
   const names=$("#spellTitles");
   const cycle=8.4;
   let small,blade,page=0,advance=false,age=0,perPage=12,paused=false;
+  let sheet,sheetPage,sheetLength,sheetSpace,sheetRows;
   const count=()=>Math.ceil(songs.length/perPage);
   function titles() {
     names.textContent=songs.slice(page*perPage,(page+1)*perPage).map(s=>s.title).join("、");
@@ -79,6 +80,10 @@ function createSpell() {
     names.hidden=true;
     advance=true;
   }
+  function release() {
+    if(sheet) sheet.width=sheet.height=0;
+    sheet=null;
+  }
   function update(dt,tall) {
     const n=tall ? 8:12;
     if (perPage!==n) {
@@ -91,7 +96,7 @@ function createSpell() {
       if (age>=cycle) move(1);
     }
   }
-  function backdrop(ctx,w,h,t,k,tall,origin) {
+  function backdrop(ctx,w,h,t,k,tall,origin,tier) {
     const size=Math.min(h*(tall ? .245:.436),w*.423);
     ctx.save();
     ctx.globalCompositeOperation="source-over";
@@ -139,7 +144,7 @@ function createSpell() {
     ctx.save();
     ctx.translate(origin.x,origin.y);
     ctx.globalCompositeOperation="lighter";
-    for (let i=0;i<96;i++) {
+    for (let i=0;i<96-16*tier;i++) {
       const f=(i*.617+t*(.166+i%5*.024))%1;
       const d=(.026+f/(1.35-f))*k;
       const a=i*2.401+.078*t, r=Math.min(w,h)*d;
@@ -154,6 +159,40 @@ function createSpell() {
     ctx.restore();
   }
 
+  // 先在同一张图上排好本页剑身和歌名。每帧只变换位置和角度，辉光仍独立闪动。
+  function typeset(length,space,tall,depth) {
+    if(sheet && sheetPage===page && sheetLength===length && sheetSpace===space && sheetRows===perPage) return;
+    sheet ||= document.createElement("canvas");
+    const width=Math.min(900,Math.ceil(length*Math.max(1.25,devicePixelRatio||1)));
+    const height=Math.ceil(width*depth);
+    if(sheet.width!==width) sheet.width=width;
+    if(sheet.height!==height*perPage) sheet.height=height*perPage;
+    const ink=sheet.getContext("2d");
+    ink.clearRect(0,0,sheet.width,sheet.height);
+    ink.textAlign="center";
+    ink.textBaseline="middle";
+    ink.fillStyle="#fff5d9";
+    for(let i=0;i<perPage;i++) {
+      const song=songs[page*perPage+i];
+      if(!song) break;
+      const side=i%2 ? 1:-1;
+      ink.save();
+      ink.translate(width/2,height*(i+.5));
+      ink.scale(side,1);
+      ink.drawImage(blade,-width/2,-height/2,width,height);
+      ink.scale(side,1);
+      const fs=Math.min(width*(tall ? .098:.068),width*.52/song.title.length,space*.51*width/length);
+      ink.font='600 '+fs+'px Verse,"Songti SC",serif';
+      ink.shadowBlur=4;
+      ink.shadowColor="#091638";
+      ink.fillText(song.title,side*width*.041,fs*.037,width*.55);
+      ink.restore();
+    }
+    sheetPage=page;
+    sheetLength=length;
+    sheetSpace=space;
+    sheetRows=perPage;
+  }
   function foreground(ctx,w,h,t,k,tall,origin) {
     if (k<=0) return;
     const rows=perPage/2;
@@ -162,11 +201,11 @@ function createSpell() {
     const space=h*(tall ? .403:.80)/rows;
     const top=h*(tall ? .545:.085);
     const calm=reducedMotion.matches;
+    const depth=tall ? .224:.17;
+    typeset(length,space,tall,depth);
+    const rowPixels=sheet.height/perPage;
     ctx.save();
-    ctx.imageSmoothingQuality="high";
     ctx.globalCompositeOperation="source-over";
-    ctx.textAlign="center";
-    ctx.textBaseline="middle";
     for (let i=0;i<perPage;i++) {
       const song=songs[page*perPage+i];
       if (!song) break;
@@ -185,11 +224,10 @@ function createSpell() {
       ctx.globalAlpha=reveal;
       ctx.translate(x,y);
       ctx.rotate(angle);
-      ctx.scale(side,1);
-      const depth=tall ? .224:.17;
-      ctx.drawImage(blade,-size/2,-size*depth*.5,size,size*depth);
+      ctx.drawImage(sheet,0,i*rowPixels,sheet.width,rowPixels,-size/2,-size*depth*.5,size,size*depth);
       const twinkle=.24+.28*Math.cos(i*2.68+t*2.05);
       if (twinkle>0) {
+        ctx.scale(side,1);
         ctx.globalAlpha=twinkle*reveal;
         ctx.globalCompositeOperation="lighter";
         ctx.drawImage(glints.ice,-size*.424,-size*.09,size*.18,size*.18);
@@ -198,13 +236,6 @@ function createSpell() {
         ctx.globalAlpha=reveal;
         ctx.globalCompositeOperation="source-over";
       }
-      ctx.scale(side,1);
-      const fs=Math.min(size*(tall ? .098:.068),size*.52/song.title.length,space*.51);
-      ctx.font='600 '+fs+'px Verse,"Songti SC",serif';
-      ctx.fillStyle="#fff5d9";
-      ctx.shadowBlur=4;
-      ctx.shadowColor="#091638";
-      ctx.fillText(song.title,side*size*.041,fs*.037,size*.55);
       ctx.restore();
     }
     ctx.globalAlpha=k;
@@ -226,5 +257,5 @@ function createSpell() {
     }
     ctx.restore();
   }
-  return {open,close,update,move,backdrop,foreground,pause(){paused=!paused;}};
+  return {open,close,update,move,backdrop,foreground,release,pause(){paused=!paused;}};
 }

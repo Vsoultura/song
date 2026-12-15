@@ -1,9 +1,10 @@
 "use strict";
 
-// 湖畔的光影单独以 30 帧绘制。歌名使用独立的 DOM 合成层，保持与屏幕刷新同步。
+// 湖畔的光影按帧率调整开销。歌名使用独立的 DOM 合成层，保持与屏幕刷新同步。
 function createLake(canvas) {
   let ctx, width, height, shortEdge, tall, ox, oy, artWidth, artHeight;
-  let last = -Infinity;
+  const cadence=createCadence();
+  let tier=0;
   let stars, fireflies, petals, lanterns, sparks, moon, horizon;
   const tau = Math.PI*2;
   const rand = Math.random;
@@ -12,18 +13,22 @@ function createLake(canvas) {
   const envelope = (p,fade) => Math.min(1,p/fade,(1-p)/fade);
   const unit = n => Math.max(.65,Math.min(1.65,shortEdge/840))*n;
 
+  function sizeBuffer() {
+    tier=cadence.tier;
+    const ratio=Math.min(devicePixelRatio || 1,1.6,Math.sqrt([1800000,1200000,820000,510000][tier]/(width*height)));
+    canvas.width=Math.max(1,Math.round(width*ratio));
+    canvas.height=Math.max(1,Math.round(height*ratio));
+    ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
+  }
   function resize() {
-    last = -Infinity;
+    cadence.reset();
     if (reducedMotion.matches) return release();
     ctx = canvas.getContext("2d");
     if (!ctx) return;
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     if (!width || !height) return;
-    const ratio = Math.min(devicePixelRatio || 1,1.6,Math.sqrt(2300000/(width*height)));
-    canvas.width = Math.round(width*ratio);
-    canvas.height = Math.round(height*ratio);
-    ctx.setTransform(ratio,0,0,ratio,0,0);
+    sizeBuffer();
     shortEdge = Math.min(width,height);
     tall = width<=height;
     // 与背景的 cover、平板留白和超宽屏裁切规则使用同一套坐标。
@@ -58,7 +63,8 @@ function createLake(canvas) {
     ctx.globalCompositeOperation="lighter";
     // 月晕随云层的明暗缓缓呼吸。
     glow(pink,moon.x,moon.y,moon.r*(2.8+.32*Math.sin(time*.6)),.23+.09*Math.sin(time*.63));
-    for (const [u,v,phase,freq,size] of stars) {
+    for (let i=0;i<stars.length-tier*16;i++) {
+      const [u,v,phase,freq,size]=stars[i];
       const x=u*width, y=v*height*(tall ? .48 : .39);
       const light = (.5+.5*Math.sin(time*(.46+freq*1.6)+phase*tau))**3;
       if (light<.04) continue;
@@ -97,7 +103,8 @@ function createLake(canvas) {
 
   function reflections(time) {
     const waterHeight = artHeight*(tall ? .149 : .326);
-    for (const [u,v,phase,jitter,size] of sparks) {
+    for (let i=0;i<sparks.length-tier*21;i++) {
+      const [u,v,phase,jitter,size]=sparks[i];
       const side = u<.5 ? .098 : .917;
       const x=ox+artWidth*(side+(phase-.5)*(.034+v*.105)+.006*Math.sin(time*.8+jitter*10));
       const y=horizon+v*waterHeight;
@@ -130,7 +137,8 @@ function createLake(canvas) {
   }
 
   function lights(time) {
-    for (const [u,v,phase,speed,z] of fireflies) {
+    for (let i=0;i<fireflies.length-tier*7;i++) {
+      const [u,v,phase,speed,z]=fireflies[i];
       const p=fract(v+time*(.012+speed*.026));
       const x=width*u+unit(31)*Math.sin(phase*tau+p*6+time*.59);
       const y=height*(1.04-p*.87);
@@ -244,8 +252,8 @@ function createLake(canvas) {
   }
 
   function draw(now) {
-    if (!ctx || now-last<32) return;
-    last=now;
+    if (!ctx || !cadence.tick(now)) return;
+    if (tier!==cadence.tier) sizeBuffer();
     ctx.clearRect(0,0,width,height);
     const time=now*.001;
     sky(time);

@@ -89,21 +89,43 @@ function flightDial(button,items,change) {
   };
 }
 
-function createWardrobe(refresh) {
+function createWardrobe(refresh,prepare) {
   const controls=$("#flightControls"),status=$("#flightStatus");
   const headshot=$("#riderKey canvas").getContext("2d");
   const cache=new Map();
   const key=storageKey+":flight";
-  const original=new Image();
-  const initial={hero:0,form:0,asset:"moonR",image:original};
+  const initial={hero:0,form:0,asset:"moonR",image:new Image()};
+  let original;
   let current=initial,wanted=initial,ready=null,progress=1,active=false;
   let version=0,booted=false,preheat=0,settle=0;
   const updateHero=flightDial($("#riderKey"),riders,n=>choose(n,0));
   const updateForm=flightDial($("#stanceKey"),swordForms,n=>choose(0,n));
   function nameOf(hero,form) {return riders[hero].id+swordForms[form].view;}
+  async function decodeRobe(source) {
+    // 本地脚本内嵌的 WebP。让浏览器在上传前解码为未预乘的位图，避免换人时同步重解码。
+    if(window.createImageBitmap && source.startsWith("data:image/webp;base64,")) {
+      try {
+        const blob=await (await fetch(source)).blob();
+        return await createImageBitmap(blob,{premultiplyAlpha:"none"});
+      } catch { /* 不支持位图解码的浏览器继续用原画 */ }
+    }
+    const img=new Image();
+    img.decoding="async";
+    img.src=source;
+    await img.decode();
+    return img;
+  }
+
+  function evict(asset) {
+    const task=cache.get(asset);
+    cache.delete(asset);
+    task.then(image=>{
+      if(image!==current.image && image!==ready?.image) image.close?.();
+    },()=>{});
+  }
   // 通过脚本按需载入 WebP，file:// 离线打开也能供 WebGL 采样。
   function load(asset) {
-    if(asset==="moonR") return Promise.resolve(original);
+    if(asset==="moonR") return original;
     if(asset===current.asset) return Promise.resolve(current.image);
     if(cache.has(asset)) return cache.get(asset);
     const task=new Promise((resolve,reject)=>{
@@ -118,10 +140,8 @@ function createWardrobe(refresh) {
       script.onerror=fail;
       script.onload=()=>{
         if(!script.portrait) return fail();
-        const img=new Image();
-        img.onload=()=>{clearTimeout(timeout);resolve(img);};
-        img.onerror=fail;
-        img.src=script.portrait;
+        clearTimeout(timeout);
+        resolve(decodeRobe(script.portrait));
         script.remove();
         delete script.portrait;
       };
@@ -129,7 +149,7 @@ function createWardrobe(refresh) {
     });
     cache.set(asset,task);
     task.catch(()=>{if(cache.get(asset)===task) cache.delete(asset);});
-    if(cache.size>3) cache.delete(cache.keys().next().value);
+    if(cache.size>3) evict(cache.keys().next().value);
     return task;
   }
   function warm() {
@@ -148,7 +168,7 @@ function createWardrobe(refresh) {
     status.textContent=riders[hero].name+" · "+swordForms[form].name;
   }
   function portrait() {
-    if(!current.image.naturalWidth || !headshot) return;
+    if(!current.image.width || !headshot) return;
     const {focus}=riderArt(current.asset);
     const [x,y]=focus, r=151;
     headshot.clearRect(0,0,144,144);
@@ -158,6 +178,7 @@ function createWardrobe(refresh) {
     const ticket=++version,asset=nameOf(hero,form);
     wanted={hero,form,asset};
     ready=null;
+    prepare(null);
     label(wanted);
     controls.setAttribute("aria-busy","true");
     clearTimeout(settle);
@@ -173,7 +194,10 @@ function createWardrobe(refresh) {
           progress=1;
           commit();
           refresh();
-        } else if(progress===1) progress=0;
+        } else {
+          prepare(ready);
+          if(progress===1) progress=0;
+        }
       },()=>{
         if(ticket!==version) return;
         controls.removeAttribute("aria-busy");
@@ -189,8 +213,10 @@ function createWardrobe(refresh) {
     select(hero,form);
   }
   function commit() {
+    const previous=current;
     current=wanted=ready;
     ready=null;
+    if(previous.asset!=="moonR" && previous.image!==current.image && !cache.has(previous.asset)) previous.image.close?.();
     portrait();
     try {localStorage.setItem(key,JSON.stringify([current.hero,current.form]));} catch {}
     warm();
@@ -198,8 +224,14 @@ function createWardrobe(refresh) {
   function preload() {
     if(booted) return;
     booted=true;
-    original.onload=()=>{if(current===initial) portrait();refresh();};
-    original.src=moonSilk;
+    original=decodeRobe(moonSilk);
+    original.then(image=>{
+      initial.image=image;
+      if(current===initial) {
+        portrait();
+        refresh();
+      }
+    },()=>toast("人物载入失败，请重新打开歌单"));
     label(initial);
     try {
       const [hero,form]=JSON.parse(localStorage.getItem(key)||"[0,0]");
@@ -226,7 +258,7 @@ function createWardrobe(refresh) {
     clearTimeout(preheat);
     progress=1;
     if(ready) commit();
-    cache.clear();
+    for(const asset of cache.keys()) evict(asset);
   }
   return {preload,start,stop,frame,get phase(){return progress;}};
 }
