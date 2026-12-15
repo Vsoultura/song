@@ -26,7 +26,8 @@ function createFlight(canvas) {
   const vista = $(".live-art");
   const root=document.documentElement;
   const castKey=$("#castKey");
-  const studio=createSkyStage(refresh),spell=createSpell();
+  const orbit=createSnowOrbit(refresh);
+  const studio=createSkyStage(refresh,orbit),spell=createSpell();
   const wardrobe=createWardrobe(refresh,studio.prepare);
   const cadence=createCadence();
   let look,previousView,fromView,blend=1;
@@ -53,6 +54,7 @@ function createFlight(canvas) {
       mountains.decode().catch(()=>{});
     }
     wardrobe.preload();
+    orbit.preload();
   }
 
   function sizeBuffer() {
@@ -371,8 +373,9 @@ function createFlight(canvas) {
       blend=calm || !fromView ? 1:0;
     }
     look=entry;
-    const shot=flightShot(calm ? 6:clock,w,h,strength,entry.form);
-    const phase=wardrobe.phase;
+    const shot=flightShot(calm ? 6:clock,w,h,strength,orbit.active ? 0:entry.form);
+    const actor=orbit.frame(shot,t,dt,h);
+    const phase=actor ? 1:wardrobe.phase;
     shot.visibility=easeRange(Math.abs(phase-.5),.035,.34);
     const magic=easeRange(strength,.55,.96);
     travel+=dt*(.97+shot.boost*1.65)*(1-shot.move*.85);
@@ -408,13 +411,13 @@ function createFlight(canvas) {
     }
     heavens(t);
     slipstream(view,false);
-    let anchors=studio.frame(w,h,t,shot,strength,tier,entry);
+    let anchors=studio.frame(w,h,t,shot,strength,tier,entry,actor);
     if(anchors && magic>0) spell.backdrop(ctx,w,h,t,magic,tall,anchors.palm,tier);
     if(!anchors && entry.image.width) anchors=drawRest(shot,magic,t);
     const origin=anchors?.palm || {x:shot.x,y:shot.y};
     if (anchors) wake(anchors,t,shot);
     slipstream(view,true,anchors?.head);
-    if(entry.form===6 && strength<.8) blossoms(shot,t);
+    if(!actor && entry.form===6 && strength<.8) blossoms(shot,t);
     if(phase<1) changeover(phase,entry.hero);
     if (strength>.28) {
       const a=easeRange(strength,.28,.81),r=a*edge*(.073+.009*Math.sin(t*4));
@@ -454,9 +457,10 @@ function createFlight(canvas) {
     vista.style.removeProperty("transform");
   }
   function enter(animated) {
+    orbit.reset();
     clock=animated ? -1.95 : 6;
     travel=time=0;
     resize();
   }
-  return {preload,enter,draw,resize,release,idle,control,get casting(){return casting;}};
+  return {orbit,preload,enter,draw,resize,release,idle,control,get casting(){return casting;}};
 }

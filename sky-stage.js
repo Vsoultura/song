@@ -1,7 +1,7 @@
 "use strict";
 
 // 三维摄影机与角色共用坐标。渲染分辨率只随设备、窗口与性能档改变。
-function createSkyStage(refresh) {
+function createSkyStage(refresh,orbit) {
   const T=window.THREE;
   let canvas,renderer,camera,scene,maiden,blade,trail,flare,light,butterfly;
   let failed=!T,size=0,aura,asset,staged,displayHeight=0;
@@ -26,22 +26,25 @@ function createSkyStage(refresh) {
       canvas.width=Math.round(pixels*aspect);
       canvas.height=size=pixels;
       try {
-        const gl=canvas.getContext("webgl2",{alpha:true,antialias:false,premultipliedAlpha:true});
-        if(!gl) {failed=true;return;}
-        renderer=new T.WebGLRenderer({canvas,context:gl,antialias:false,alpha:true});
+        const gl=canvas.getContext("webgl2",{alpha:true,antialias:true,premultipliedAlpha:true});
+        if(!gl) {failed=true;orbit.block(true);return;}
+        renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true,alpha:true});
       } catch(error) {
         failed=true;
+        orbit.block(true);
         console.warn("三维场景初始化失败，已使用原画",error);
         return;
       }
       canvas.addEventListener("webglcontextlost",e=>{
         e.preventDefault();
         failed=true;
+        orbit.block(true);
         canvas.style.visibility="hidden";
         refresh();
       });
       canvas.addEventListener("webglcontextrestored",()=>{
         failed=false;
+        orbit.block(false);
         canvas.style.visibility="";
         size=0;
         refresh();
@@ -94,8 +97,8 @@ function createSkyStage(refresh) {
       renderer.compile(next.group,camera,scene);
     });
   }
-  function dress(entry) {
-    const next=staged?.asset===entry.asset ? staged:build(entry);
+  function dress(entry,actor) {
+    const next=actor || (staged?.asset===entry.asset ? staged:build(entry));
     if(staged===next) staged=null;
     else if(staged) prepare(null);
     if(maiden) {
@@ -103,26 +106,30 @@ function createSkyStage(refresh) {
       scene.remove(maiden.group);
       dispose(maiden.group);
     }
-    asset=entry.asset;
-    const art=riderArt(asset);
+    asset=next.asset;
+    const art=actor ? {}:riderArt(asset);
     maiden=next;
     maiden.group.add(aura);
     scene.add(maiden.group);
-    blade.group.scale.setScalar(art.seat ? 975:872);
+    blade.group.scale.setScalar(actor ? 935:art.seat ? 975:872);
     blade.group.position.y=art.seat ? art.base[1]-art.seat:-16;
-    const tint=entry.hero ? riders[entry.hero].hue:0xffffff;
+    const tint=!actor && entry.hero ? riders[entry.hero].hue:0xffffff;
     trail.cloth.color.set(tint);
     light.material.color.set(tint);
   }
-  function frame(w,h,t,shot,cast,tier,entry) {
-    if(failed || !entry.image.width) return;
+  function frame(w,h,t,shot,cast,tier,entry,actor) {
+    if(failed || (!actor && !entry.image.width)) return;
     const {x,y,tall,move,tilt,boost}=shot;
     const dh=targetHeight(w,h,tall);
     const pixels=renderHeight(dh,tier);
     if(!scene) setup(pixels);
     if(!scene) return;
     if(!canvas.isConnected) $("#lakeLight").after(canvas);
-    if(!maiden || asset!==entry.asset) dress(entry);
+    if(!maiden || asset!==(actor?.asset || entry.asset)) {
+      dress(entry,actor);
+      canvas.dataset.rider=asset;
+    }
+    canvas.classList.toggle("close-shot",shot.focus>.06);
     if(size!==pixels) {
       renderer.setSize(Math.round(pixels*aspect),pixels,false);
       size=pixels;
@@ -164,6 +171,7 @@ function createSkyStage(refresh) {
     group.traverse(obj=>{
       if(!(obj.isMesh || obj.isSprite)) return;
       if(obj.isMesh) resources.add(obj.geometry);
+      if(obj.isSkinnedMesh) resources.add(obj.skeleton);
       const m=obj.material;
       resources.add(m);
       if(m.map) resources.add(m.map);
@@ -174,10 +182,16 @@ function createSkyStage(refresh) {
     prepare(null);
     if(!scene) return;
     dispose(scene);
+    // 雪霁会缓存同一副骨架。卸下这次创建的掌光、发簪光和光蝶，
+    // 否则从纯歌单回来会把旧光源连同下一套光源再次提交给显卡。
+    if(maiden) {
+      maiden.group.remove(aura);
+      scene.remove(maiden.group);
+    }
     renderer.renderLists.dispose();
     renderer.setSize(1,1,false);
     canvas.remove();
-    size=0;
+    size=displayHeight=0;
     scene=camera=maiden=blade=flare=light=trail=butterfly=aura=null;
   }
   return {prepare,frame,release};

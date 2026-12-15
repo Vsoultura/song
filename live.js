@@ -177,12 +177,22 @@ const liveShow = (() => {
   back.addEventListener("click",leave);
   view.addEventListener("pointerdown",e=>{
     if (e.target.closest("button") || !e.isPrimary || e.button!==0) return;
-    gesture = {id:e.pointerId,y:e.clientY,start:e.clientY,moved:false};
+    gesture = {id:e.pointerId,x:e.clientX,y:e.clientY,start:e.clientY,moved:false,
+      canTurn:flight.orbit.active && !flight.casting && effects===flight && !e.target.closest(".live-score")};
     view.setPointerCapture(e.pointerId);
   });
   view.addEventListener("pointermove",e=>{
     if (gesture?.id!==e.pointerId) return;
-    if (Math.abs(e.clientY-gesture.start)>5) gesture.moved = true;
+    const dx=e.clientX-gesture.x,dy=e.clientY-gesture.start;
+    if (!gesture.moved && gesture.canTurn && Math.abs(dx)>5 && Math.abs(dx)>Math.abs(dy)) {
+      gesture.turning=gesture.moved=true;
+    }
+    if (gesture.turning) {
+      flight.orbit.rotate(-dx*Math.PI*2/Math.max(innerWidth*.68,320));
+      gesture.x=e.clientX;
+      return;
+    }
+    if (Math.abs(dy)>5) gesture.moved = true;
     if (gesture.moved && !flight.casting) scrub(gesture.y-e.clientY);
     gesture.y = e.clientY;
   });
@@ -220,6 +230,16 @@ const liveShow = (() => {
       e.preventDefault();
       if (!e.repeat) flight.control(typeof action==="number" ? "move":action,action);
       return;
+    }
+    if (effects===flight && !flight.casting) {
+      const k=e.key.toLowerCase();
+      const orbit=flight.orbit;
+      if(k==="v" || orbit.active && ["o","z","arrowleft","arrowright"].includes(k)) {
+        e.preventDefault();
+        if(k.startsWith("arrow")) orbit.rotate(k==="arrowleft" ? -.26:.26);
+        else if(!e.repeat) ({v:orbit.toggle,o:orbit.automate,z:orbit.near})[k]();
+        return;
+      }
     }
     if (e.key==="Escape" && root.classList.contains("live")) {
       e.preventDefault();

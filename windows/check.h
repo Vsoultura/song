@@ -24,6 +24,16 @@ void checkApp() {
         case 1:
           if (page.contains('opening') || !page.contains('home') ||
               document.querySelectorAll('.live-page .live-name').length!==120) return 22;
+          window.hasScene=!!find('#immortal');
+          if (window.hasScene) {
+            if (find('#immortal').dataset.rider!=='snow') return 22;
+            find('#orbitKey').click();
+            find('#focusKey').click();
+            if (find('#focusKey').getAttribute('aria-pressed')!=='true') return 22;
+            find('#focusKey').click();
+            find('#orbitKey').click();
+            find('#snowKey').click();
+          }
           find('#riderKey').click();
           window.checkStep=2;
           return 23;
@@ -31,6 +41,10 @@ void checkApp() {
           if (find('#flightControls').hasAttribute('aria-busy') ||
               JSON.parse(localStorage.getItem(storageKey+':flight') || '[]')[0]!==1) return 23;
           if (find('#lakeLight').width < 100 || !find('.live-art').style.transform) return 24;
+          if (window.hasScene) {
+            if (find('#immortal').dataset.rider!=='roseR') return 23;
+            find('#snowKey').click();
+          }
           find('#castKey').click();
           window.checkStep=3;
           return 25;
@@ -49,6 +63,7 @@ void checkApp() {
         case 5:
           if (!page.contains('home') || !find('#lakeLight').width ||
               performance.now()<window.captureAt) return 27;
+          if (window.hasScene && find('#immortal')?.dataset.rider!=='snow') return 27;
           return 0;
       }
     })())JS";

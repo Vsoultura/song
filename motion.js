@@ -147,10 +147,12 @@ function choreograph(s,t,w,h) {
 
 function aimFlightCamera(camera,shot,frameHeight) {
   const {enter,move,orbit,elevation,bank,span}=shot;
-  const distance=6500/(.12+.88*enter*(1-move)+.88*move);
+  const focus=shot.focus || 0;
+  const target=765+401*focus;
+  const distance=(6500-2600*focus)/(.12+.88*enter*(1-move)+.88*move);
   camera.fov=360/Math.PI*Math.atan(765.5*frameHeight/(distance*span));
   camera.updateProjectionMatrix();
-  camera.position.set(distance*Math.sin(orbit),765+distance*elevation,distance*Math.cos(orbit));
-  camera.lookAt(0,765,0);
+  camera.position.set(distance*Math.sin(orbit),target+distance*elevation,distance*Math.cos(orbit));
+  camera.lookAt(0,target,0);
   camera.rotateZ(bank);
 }

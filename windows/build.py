@@ -39,7 +39,8 @@ def resources():
             files[asset.relative_to(ROOT).as_posix()] = asset
     for name in ("NOTICE.txt", "LICENSE.txt"):
         files["licenses/WebView2-" + name] = OUT / "sdk" / name
-    if not {"app.js", "wardrobe.js", "assets/vendor/three.min.js", "cadence.js"} <= files.keys():
+    if not {"app.js", "wardrobe.js", "assets/vendor/three.min.js", "cadence.js",
+            "xueji.js", "assets/xueji.js", "assets/vendor/gltf.min.js"} <= files.keys():
         raise ValueError("Site is incomplete")
     rc, manifest = [], []
     for rid, (name, source) in enumerate(sorted(files.items()), 101):

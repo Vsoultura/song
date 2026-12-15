@@ -258,3 +258,18 @@ html{overscroll-behavior:none;overflow:hidden}
  .home:not(.opening,.casting,.menu-open) #flightControls,#flightControls[aria-busy] .dial-marks::before{animation:none}
  .dial-marks{transition:none}
 }
+
+/* 原画与雪霁共用三个拨盘的位置，切换时不遮住歌名。 */
+#flightControls.snow :is(#stanceKey,#riderKey),#flightControls:not(.snow) :is(#orbitKey,#focusKey),
+#snowKey[hidden]{display:none}
+#snowKey,#focusKey,#orbitKey{cursor:pointer}
+#focusKey::before,#orbitKey::before{content:"";position:absolute;inset:6%;border:1px solid #d9ecff65;border-radius:50%}
+#snowKey em{font:500 1.35em/1.1 Georgia,serif;color:var(--jade);letter-spacing:.04em;margin:-2% 0 4%}
+#snowKey[aria-busy=true] .dial-marks{border-top-color:#fff;animation:waitingRobe .8s linear infinite}
+:is(#orbitKey,#focusKey)[aria-pressed=true]{box-shadow:inset 0 0 20px #72c8ff8c,0 0 12px #84d9ff58,0 0 0 1px #e5c188}
+#immortal.close-shot{
+  mask-image:linear-gradient(90deg,transparent,#000 10% 90%,transparent)
+}
+@media(max-aspect-ratio:9/10),(orientation:portrait) and (max-width:650px){
+  #immortal.close-shot{mask-image:linear-gradient(#000 74%,transparent 94%)}
+}
