@@ -5,9 +5,19 @@ html{overscroll-behavior:none;overflow:hidden}
   position:fixed;z-index:2;top:max(3.4vh,env(safe-area-inset-top));left:max(1.5%,env(safe-area-inset-left));right:3.6%;
   display:flex;align-items:center;justify-content:space-between;pointer-events:none
 }
-#homeTools h1{display:flex;align-items:center;color:#fff5e2;letter-spacing:.04em;
-  font:normal clamp(27px,min(2.65vw,5vh),68px)/1 var(--brush);
-  text-shadow:0 2px 6px #100925,0 0 15px #190924,0 0 25px #341230a1}
+.brand{position:relative;display:inline-flex;align-items:center;gap:.15em;white-space:nowrap;
+  color:#fff4d8;font:400 clamp(36px,min(3.6vw,6.5vh),84px)/1 var(--brush);
+  filter:drop-shadow(0 .05em .08em #050a26) drop-shadow(0 0 .18em #03133382)}
+.calligraphy{position:relative;letter-spacing:.045em;padding:.09em 0;
+  background:linear-gradient(172deg,#ffdfa3 4%,#fffdf5 37%,#fff9eb 60%,#efc481 95%);
+  background-clip:text;-webkit-background-clip:text;color:transparent}
+.calligraphy::after{content:"";position:absolute;left:2%;right:-1%;bottom:0;height:.115em;opacity:.85;
+  background:linear-gradient(90deg,transparent,#ffe3ac 48%,#dba760 92%,transparent);
+  clip-path:polygon(0 63%,34% 32%,72% 10%,98% 26%,72% 29%,91% 55%,72% 46%,59% 59%,20% 93%,52% 49%)}
+.song-seal{display:flex;align-items:center;justify-content:center;font-size:.53em;height:2.65em;
+  width:1.47em;writing-mode:vertical-rl;letter-spacing:.035em;color:#fff0c8;rotate:5deg;
+  background:url("assets/song-seal.svg") center/contain no-repeat;text-shadow:0 1px 2px #530b1d}
+@media(forced-colors:active){.calligraphy,.song-seal{color:CanvasText}}
 
 .tools{display:flex;align-items:center;gap:clamp(9px,1vw,24px);pointer-events:auto}
 .tool,.dial-extras button,#closeDial{width:42px;aspect-ratio:1;border-radius:50%;
@@ -60,7 +70,7 @@ html{overscroll-behavior:none;overflow:hidden}
 }
 @media(max-width:650px),(max-height:550px){
  .home #homeTools{top:max(19px,env(safe-area-inset-top));right:5%;left:max(3%,env(safe-area-inset-left))}
- #homeTools h1{font-size:clamp(16px,5.6vw,25px);letter-spacing:.012em}
+ #homeTools h1{font-size:clamp(22px,7.9vw,34px)}
  .tools{gap:7px}
  .tool{width:34px}
  .tool .ico{width:17px;height:17px}
@@ -87,7 +97,7 @@ html{overscroll-behavior:none;overflow:hidden}
  .home .live-song i{display:block}
 }
 @media(max-width:355px){
- #homeTools h1{font-size:5.45vw}
+ #homeTools h1{font-size:7.9vw}
  .tools{gap:5px}
 }
 
@@ -148,21 +158,27 @@ html{overscroll-behavior:none;overflow:hidden}
 }
 .rose-dial::before,.rose-dial::after{pointer-events:none}
 
-/* 无文字开场，整幅画面都能唤起破云动效。 */
+/* 月湖开场。标题由湖心移动到页眉，随后卸载开场层。 */
 .opening #gate{display:block;position:fixed;inset:0;z-index:6;isolation:isolate;user-select:none;overflow:hidden}
 #enter,#enter:active:not(:disabled){display:block;position:absolute;inset:0;width:100%;height:100%;
-  transform:none;opacity:1;touch-action:manipulation;overflow:hidden}
+  transform:none;opacity:1;touch-action:manipulation;overflow:hidden;transition:none;background:#061732}
 #enter:focus-visible{outline-offset:-6px}
-.heavens,#starlight{position:absolute;inset:0;pointer-events:none}
-.heavens{background:#0b1028 url("assets/heavens.webp") 50% 52.39% / cover;transform-origin:50% 52.39%}
-#starlight{width:100%;height:100%}
-#welcome{position:absolute;top:48%;left:50%;translate:-50% -50%;pointer-events:none;white-space:nowrap;
-  font:400 min(9.2vw,11vh,150px)/1.3 var(--brush);letter-spacing:.065em;color:#fff9e5;
-  text-shadow:0 3px 18px #150d31,0 0 20px #ffc486ad,0 0 60px #ffac817a}
-#welcome:not(:empty)::after{content:"";display:block;margin:.25em auto 0;height:1px;width:76%;
-  background:linear-gradient(90deg,transparent,#fff3bf 49%,white,#fff3bf 51%,transparent)}
+#moonLake,#moonSword,#starlight{position:absolute;pointer-events:none}
+#moonLake,#starlight{inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 48%}
+#moonSword{height:40%;width:auto;left:50%;top:34%;translate:-50% 0;filter:drop-shadow(0 0 13px #80d6ff)}
+#enter.painted{background:none}
+#enter.painted :is(picture,#moonSword){visibility:hidden}
+#welcome{position:absolute;left:0;top:0;width:max-content;pointer-events:none;opacity:0;transform-origin:0 0;
+  font-size:min(13vw,11.4vh,155px);line-height:1;will-change:transform,opacity}
+#welcome .brand{font-size:1em}
+.salute{display:flex;align-items:center;justify-content:center;gap:1.15em;position:absolute;width:100%;bottom:120%;
+  font:600 .275em/1 var(--serif);color:#ffdfac;letter-spacing:.58em;padding-left:.58em;text-shadow:0 2px 14px #061530}
+.salute::before,.salute::after{content:"";height:.43em;width:4.15em;
+  background:linear-gradient(90deg,transparent,#ffdaa2);
+  clip-path:polygon(0 43%,83% 43%,90% 0,100% 50%,90% 100%,83% 57%,0 57%)}
+.salute::after{transform:rotate(180deg);margin-left:-.58em}
 .home.opening #homeTools,.home.opening .live-score{visibility:hidden}
-.home:not(.opening) #homeTools{animation:toolsIn .74s ease-out both}
+.home:not(.opening) #homeTools .tools{animation:toolsIn .62s ease-out both}
 @keyframes toolsIn{from{opacity:0;translate:0 -10px}}
 
 #castKey{display:none}
@@ -203,12 +219,12 @@ html{overscroll-behavior:none;overflow:hidden}
 }
 #immortal{position:absolute;top:0;left:0;pointer-events:none;transform-origin:top left}
 
-/* 右下双环不进入歌单手势区域，收剑、纯歌单、开场期间让出画面。 */
+/* 右下双环独立处理手势，剑阵、纯歌单和开场期间让出画面。 */
 #flightControls{display:none}
 .home:not(.opening,.casting,.menu-open) #flightControls{
   --dial:clamp(58px,min(5.8vw,10.8vh),94px);--jade:#b6e9ff;
   display:flex;position:absolute;z-index:1;align-items:center;gap:calc(var(--dial)*.19);
-  right:max(3.3vw,env(safe-area-inset-right));bottom:max(5.9vh,calc(26px + env(safe-area-inset-bottom)));
+  right:max(3.3vw,env(safe-area-inset-right));bottom:max(3.9vh,calc(12px + env(safe-area-inset-bottom)));
   touch-action:none;animation:toolsIn .52s ease-out both
 }
 .sky-dial{
@@ -222,8 +238,6 @@ html{overscroll-behavior:none;overflow:hidden}
 .sky-dial:hover,.sky-dial:focus-visible{box-shadow:0 0 15px #86cfffa1,inset 0 0 22px #939af570,0 0 0 1px #ffe3b1}
 .sky-dial svg{width:44%;margin:-3% 0 3%;color:var(--jade);filter:drop-shadow(0 0 3px #91e0ff)}
 .sky-dial b{letter-spacing:.06em;pointer-events:none}
-.sky-dial small{font-size:clamp(11px,calc(var(--dial)*.153),15px);letter-spacing:.1em;position:absolute;
-  top:calc(100% + 8px);width:max-content;color:#ffedd4;text-shadow:0 1px 3px #091633,0 0 7px #051434;pointer-events:none}
 .dial-marks,.dial-marks::before{position:absolute;border:1px solid #e7bf8799;inset:5%;border-radius:50%;pointer-events:none}
 .dial-marks{transform:rotate(var(--angle,0deg));transition:transform .52s cubic-bezier(.2,.8,.27,1)}
 .dial-marks::before{content:"";inset:7%;border-color:#aadeff4a}
@@ -237,15 +251,13 @@ html{overscroll-behavior:none;overflow:hidden}
 @keyframes waitingRobe{to{rotate:360deg}}
 @media(max-aspect-ratio:9/10),(orientation:portrait) and (max-width:650px){
  .home:not(.opening,.casting,.menu-open) #flightControls{
-  --dial:clamp(47px,min(15vw,9vh),76px);flex-direction:column;gap:25px;
-  right:max(2.3vw,env(safe-area-inset-right));bottom:max(6.8vh,calc(23px + env(safe-area-inset-bottom)))
+  --dial:clamp(47px,min(15vw,9vh),76px);flex-direction:column;gap:clamp(9px,1.8vh,18px);
+  right:max(2.3vw,env(safe-area-inset-right));bottom:max(4.8vh,calc(14px + env(safe-area-inset-bottom)))
  }
  .sky-dial{font-size:max(10px,calc(var(--dial)*.18))}
- .sky-dial small{top:calc(100% + 6px)}
 }
 @media (max-height:520px) and (orientation:landscape) {
- .home:not(.opening,.casting,.menu-open) #flightControls{--dial:49px;bottom:max(7vh,24px);right:3%}
- .sky-dial small{top:calc(100% + 4px)}
+ .home:not(.opening,.casting,.menu-open) #flightControls{--dial:49px;bottom:max(4vh,14px);right:3%}
  .sky-dial{font-size:10px}
 }
 @media(prefers-reduced-motion:reduce){

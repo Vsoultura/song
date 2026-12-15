@@ -76,14 +76,13 @@ function flightDial(button,items,change) {
     e.preventDefault();e.stopPropagation();
     if(!e.repeat) step(["ArrowLeft","ArrowUp"].includes(e.key) ? -1:1);
   });
-  const label=button.querySelector("small").textContent;
+  const label=button.getAttribute("aria-label");
   return i=>{
     // 存档恢复和下载失败回退也要让高亮刻度对准正上方。
     angle=i+items.length*Math.round((angle-i)/items.length);
     marks.style.setProperty("--angle",angle*pitch+"deg");
     const {name,hint}=items[i];
     const value=name+(hint ? " · "+hint:"");
-    button.title=value+"｜点击"+label+"，旋转或滚轮前后选择";
     button.setAttribute("aria-label",label+"，当前"+value+"，"+(i+1)+"/"+items.length);
     button.querySelector("b").textContent=name;
     for(let j=0;j<items.length;j++) marks.children[j].classList.toggle("selected",(j+i)%items.length===0);
