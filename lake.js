@@ -12,21 +12,6 @@ function createLake(canvas) {
   const envelope = (p,fade) => Math.min(1,p/fade,(1-p)/fade);
   const unit = n => Math.max(.65,Math.min(1.65,shortEdge/840))*n;
 
-  function sprite(color) {
-    const image = document.createElement("canvas");
-    image.width = image.height = 96;
-    const paint = image.getContext("2d");
-    const halo = paint.createRadialGradient(48,48,0,48,48,48);
-    halo.addColorStop(0,"#fffde7");
-    halo.addColorStop(.07,color+"e0");
-    halo.addColorStop(.22,color+"61");
-    halo.addColorStop(.55,color+"16");
-    halo.addColorStop(1,color+"00");
-    paint.fillStyle=halo;
-    paint.fillRect(0,0,96,96);
-    return image;
-  }
-
   function resize() {
     last = -Infinity;
     if (reducedMotion.matches) return release();
@@ -57,9 +42,9 @@ function createLake(canvas) {
     petals=seeds(tall ? 23 : 44);
     sparks=seeds(125);
     if (!gold) {
-      gold=sprite("#ffb449");
-      pink=sprite("#ffaabd");
-      ice=sprite("#c4cdff");
+      gold=haloSprite("#ffb449");
+      pink=haloSprite("#ffaabd");
+      ice=haloSprite("#c4cdff");
     }
   }
 

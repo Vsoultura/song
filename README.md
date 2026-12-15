@@ -17,7 +17,7 @@
 
 ## 直播使用
 
-- 普通网址以水潭开场。点击水滴，水面荡开并显示「欢迎你，央央大宝」，随后进入月夜首页。宽屏左侧留给主播，右侧两列自动滚动。手机使用独立竖版背景。
+- 打开普通网址后，点击云海任意位置，星光散开并显示「欢迎你，央央大宝」。也可用 Tab 和回车进入。仙女从云端御剑飞近，左上显示「央央大宝欢迎大家」，右侧单列循环滚动。
 - [纯净直播页](https://vsoultura.github.io/song/#live) 可直接填入 OBS 浏览器源，推荐 1920 × 1080 或 1080 × 1920。跳过开场，展示全部曲目和右上角返回键。横屏三列，竖屏两列。首页右上角展开图标也可进入。
 - 点击画面或按空格暂停和继续。可以用滚轮、拖动或触屏滑动浏览。按 ↑ 或 ↓ 调整滚速，支持 0.5、1 和 2 倍。浏览器支持时按 F 切换全屏。
 - 首页按 / 或点击放大镜，输入歌名、拼音、首字母或编号，如 `大鱼`、`dayu`、`dy`、`011`。结果在一屏内时静止显示。搜索也会限定抽取范围。关闭搜索恢复完整歌单。
@@ -63,7 +63,8 @@
 | 文件 | 职责 |
 | --- | --- |
 | `index.html`、`style.css` | 页面、图标、控件和弹窗 |
-| `spring.js`、`scene.js`、`scene.css` | 水滴与波纹、转场、首页、环形菜单和搜索 |
+| `arrival.js`、`scene.js`、`scene.css` | 云海开场、欢迎转场、首页、环形菜单和搜索 |
+| `motion.js`、`flight.js` | 机位与透视、发丝与衣带、云层、御剑飞行和画质调节 |
 | `songs.js` | 人工维护的歌名和拼音 |
 | `catalog.js` | 曲库解析、检索、可选范围、抽样、恢复本机状态 |
 | `app.js` | 互动弹窗与本地保存 |
@@ -75,6 +76,12 @@
 
 所有资源使用相对路径。浏览器加载静态文件后就地检索和抽歌，使用 `localStorage` 保存本机的抽取记录、滚速与音效偏好。存储不可用时仍可在当页操作。没有第三方统计、远程字体、外部接口或访问密钥。
 
+## 直播时的资源管理
+
+开场完成后移除开场画布和监听器。歌单和背景共享一个动画循环，列表在原有曲目后只额外保留一屏用于循环。人物附近的粒子反复使用同一组位置参数，绸带使用固定长度的数组，不保存历史帧。
+
+首页背景以每秒 30 帧为目标，画布限制在 225 万像素以内。每 5 秒检查实际绘制速度，低于每秒 21 帧时，当前页面会降低背景分辨率并切换到每秒 20 帧的目标。打开互动弹窗时暂停背景绘制。浏览器报告页面隐藏后暂停，连续隐藏 15 秒后释放主画布缓冲区，回到页面时重建。系统启用减少动态效果后，保留歌单滚动和静态人物。
+
 ## 素材
 
-水潭、月夜行舟和直播用的横竖屏山水均为本项目生成的插画。项目内使用 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng) 和 [Noto Serif SC](https://github.com/google/fonts/tree/main/ofl/notoserifsc) 字体子集，随附 [Ma Shan Zheng 许可](assets/fonts/mashanzheng-OFL.txt) 和 [Noto Serif SC 许可](assets/fonts/notoserifsc-OFL.txt)。分发时保留许可文件。
+云海、御剑人物、月夜行舟和直播用的横竖屏山水均为本项目生成的插画。项目内使用 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng) 和 [Noto Serif SC](https://github.com/google/fonts/tree/main/ofl/notoserifsc) 字体子集，随附 [Ma Shan Zheng 许可](assets/fonts/mashanzheng-OFL.txt) 和 [Noto Serif SC 许可](assets/fonts/notoserifsc-OFL.txt)。分发时保留许可文件。

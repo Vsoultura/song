@@ -5,23 +5,25 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0d1024">
   <title>央央大宝歌单</title>
-  <meta name="description" content="央央大宝歌单，月夜山水间的古风歌单、随机抽歌和十二种互动玩法。">
+  <meta name="description" content="央央大宝歌单，御剑云海间的古风歌单、随机抽歌和十二种互动玩法。">
   <link rel="icon" href="assets/mark.svg">
   <script>if (location.hash === "#live") document.documentElement.className="live";</script>
-  <link rel="stylesheet" href="style.css?v=4">
-  <link rel="stylesheet" href="stage.css?v=4">
-  <link rel="stylesheet" href="live.css?v=4">
-  <script defer src="songs.js?v=4"></script>
-  <script defer src="catalog.js?v=4"></script>
-  <script defer src="app.js?v=4"></script>
-  <script defer src="stage.js?v=4"></script>
-  <script defer src="games.js?v=4"></script>
-  <script defer src="poster.js?v=4"></script>
-  <script defer src="lake.js?v=4"></script>
-  <script defer src="live.js?v=4"></script>
-  <link rel="stylesheet" href="scene.css?v=4">
-  <script defer src="scene.js?v=5"></script>
-  <script defer src="spring.js?v=4"></script>
+  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="stage.css?v=6">
+  <link rel="stylesheet" href="live.css?v=6">
+  <script defer src="songs.js?v=6"></script>
+  <script defer src="catalog.js?v=6"></script>
+  <script defer src="app.js?v=6"></script>
+  <script defer src="stage.js?v=6"></script>
+  <script defer src="games.js?v=6"></script>
+  <script defer src="poster.js?v=6"></script>
+  <script defer src="lake.js?v=6"></script>
+  <script defer src="motion.js?v=6"></script>
+  <script defer src="flight.js?v=6"></script>
+  <script defer src="live.js?v=6"></script>
+  <link rel="stylesheet" href="scene.css?v=6">
+  <script defer src="scene.js?v=6"></script>
+  <script defer src="arrival.js?v=6"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -60,7 +62,7 @@
   <button id="leaveLive" type="button"><svg aria-hidden="true" class="ico"><use href="#i-back"/></svg>返回</button>
 </main>
 <header id="homeTools">
-  <h1>央央大宝歌单<span class="seal" aria-hidden="true">古风</span></h1>
+  <h1>央央大宝欢迎大家</h1>
   <div class="tools">
     <button class="tool" id="searchToggle" title="搜索歌曲 /" aria-label="搜索歌曲" aria-expanded="false" aria-controls="searchPane"><svg class="ico"><use href="#i-search"/></svg></button>
     <button class="tool" id="scroll" title="纯净直播模式" aria-label="纯净直播模式"><svg class="ico"><use href="#i-full"/></svg></button>
@@ -88,40 +90,10 @@
     </div>
   </div>
 </nav>
-<section id="spring" aria-label="水月开场">
-  <canvas id="pool" aria-hidden="true"></canvas>
-  <button id="drop" aria-label="轻触水滴，进入央央大宝歌单">
-    <svg class="dew" aria-hidden="true" viewBox="0 0 120 164">
-      <defs>
-        <path id="silhouette" d="M60 5C55 39 13 65 13 105a47 47 0 1 0 94 0C107 65 65 39 60 5Z"/>
-        <clipPath id="inside"><use href="#silhouette"/></clipPath>
-        <radialGradient id="crystal" cx=".48" cy=".64" r=".59">
-          <stop stop-color="#67ecff" stop-opacity=".22"/><stop offset=".47" stop-color="#1554c7" stop-opacity=".4"/>
-          <stop offset=".63" stop-color="#111e60" stop-opacity=".52"/><stop offset=".76" stop-color="#74dfff" stop-opacity=".9"/>
-          <stop offset=".86" stop-color="#3268c7"/><stop offset="1" stop-color="#c8fffe"/>
-        </radialGradient>
-        <linearGradient id="rainbow" x1="0" y1="0" x2=".88" y2="1">
-          <stop stop-color="#fff"/><stop offset=".32" stop-color="#89deff"/><stop offset=".64" stop-color="#f3ffff"/>
-          <stop offset=".82" stop-color="#ffc2dc"/><stop offset="1" stop-color="#ffeda4"/>
-        </linearGradient>
-        <radialGradient id="nacre"><stop stop-color="#fff"/><stop offset=".18" stop-color="#cfffff"/><stop offset="1" stop-color="#54deff" stop-opacity="0"/></radialGradient>
-      </defs>
-      <g clip-path="url(#inside)">
-        <use href="#silhouette" fill="url(#crystal)"/>
-        <path d="M15 93Q19 165 90 138Q60 166 28 142Z" fill="#dcffff" opacity=".85"/>
-        <path d="M59 27Q8 88 24 113Q25 82 59 27" fill="#faffff" opacity=".94"/>
-        <path d="M66 40Q115 96 90 130Q119 99 66 40" fill="#fff3d8"/>
-        <ellipse cx="60" cy="121" rx="53" ry="33" fill="url(#nacre)" opacity=".8"/>
-        <path d="M14 110 Q50 123 90 92 T120 97 Q85 127 14 115" fill="#e3ffff" opacity=".35"/>
-        <path d="M60 67 Q62 96 85 97 Q62 99 60 128 Q58 99 35 97 Q58 96 60 67" fill="#fffde2"/>
-        <circle cx="60" cy="97" r="19" fill="url(#nacre)"/>
-        <ellipse cx="36" cy="72" rx="4" ry="11" fill="white" transform="rotate(29 36 72)"/>
-        <circle cx="29" cy="87" r="2.6" fill="#fff"/>
-        <circle cx="85" cy="116" r="4" fill="#fff1db"/>
-      </g>
-      <use href="#silhouette" stroke="url(#rainbow)" stroke-width="2.4" fill="none"/>
-    </svg>
-    <span>轻触水滴，开启歌单</span>
+<section id="gate" aria-label="云海开场">
+  <button id="enter" aria-label="进入央央大宝歌单">
+    <span class="heavens" aria-hidden="true"></span>
+    <canvas id="starlight" aria-hidden="true"></canvas>
   </button>
   <div id="welcome" role="status" aria-live="polite"></div>
 </section>

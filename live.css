@@ -99,5 +99,5 @@ html.live body > :not(#broadcast):not(.symbols){display:none!important}
  #leaveLive .ico{width:16px}
 }
 @media(prefers-reduced-motion:reduce){
- #lakeLight{display:none}
+ .live #lakeLight{display:none}
 }

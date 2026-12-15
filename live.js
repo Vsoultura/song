@@ -12,7 +12,11 @@ const liveShow = (() => {
   let gesture;
   let shownHeight = 0, columns = 0, rowHeight = 0, offset = 0, loopLength = 0;
   let rows = [], glowing = [];
-  const effects = createLake($("#lakeLight"));
+  const lake = createLake($("#lakeLight"));
+  const flight = createFlight($("#lakeLight"));
+  if (root.classList.contains("opening")) flight.preload();
+  let effects, frame, cleanup, resizing;
+  let suspended = false;
 
   function makeRow(batch) {
     return `<div class="live-row">${batch.map(song =>
@@ -30,7 +34,7 @@ const liveShow = (() => {
     const focus = !reset && loopLength ? (offset + shownHeight/2) / rowHeight * columns : null;
     columns = nextColumns;
     shownHeight = score.clientHeight;
-    const shown = Math.min(12,Math.max(5,Math.round(shownHeight / Math.max(51,score.clientWidth/columns*.24))));
+    const shown = Math.min(12,Math.max(5,Math.round(shownHeight / Math.max(46,score.clientWidth/columns*(columns===1 ? .18:.24)))));
     const height = Math.floor(shownHeight / shown);
     score.style.setProperty("--staff",height+"px");
     const batches = [];
@@ -50,13 +54,11 @@ const liveShow = (() => {
     loopLength = page.offsetHeight;
     if (!loopLength) return;
     rowHeight = loopLength/batches.length;
-    // 多铺一屏尾部缓冲，回绕时两份内容在完全相同的像素位置交接。
-    const copies = Math.ceil(score.clientHeight/loopLength);
-    for (let i=0; i<copies; i++) {
-      const copy = page.cloneNode(true);
-      copy.setAttribute("aria-hidden","true");
-      track.append(copy);
-    }
+    // 回绕时只在末尾接一屏缓冲，长歌单无需复制整份 DOM。
+    const buffer = document.createElement("div");
+    buffer.setAttribute("aria-hidden","true");
+    buffer.innerHTML=batches.slice(0,shown+1).join("");
+    track.append(buffer);
     rows = [...track.querySelectorAll(".live-row")];
     // 首次进入时让第一排在淡出区下方停留足够的阅读时间。
     offset = focus == null ? -rowHeight*1.65 : (focus/columns-shown/2)*rowHeight;
@@ -82,15 +84,17 @@ const liveShow = (() => {
   }
 
   function step(time) {
-    if (!running) return;
+    frame = null;
+    if (!running || suspended || document.hidden) return;
     const elapsed = Math.max(0,Math.min(90,time-lastTime));
     lastTime = time;
     if (!document.hidden && !paused && !gesture && loopLength && !panel.open && !root.classList.contains("menu-open") && !root.classList.contains("opening")) {
       offset = (offset + elapsed*rowHeight*state.pace/2650)%loopLength;
       paint();
     }
-    if (!reducedMotion.matches && !document.hidden) effects.draw(time);
-    requestAnimationFrame(step);
+    if (panel.open) effects.idle?.();
+    else if (!reducedMotion.matches) effects.draw(time);
+    frame = requestAnimationFrame(step);
   }
 
   function start() {
@@ -105,12 +109,16 @@ const liveShow = (() => {
     document.title = normalTitle + (pure ? " · 直播滚动" : "");
     gesture = null;
     paused = false;
-    if (!running) {
-      running = true;
+    effects?.release();
+    effects = pure ? lake : flight;
+    running = true;
+    if (pure) effects.resize();
+    else flight.enter(root.classList.contains("opening"));
+    if (document.hidden) suspend();
+    else if (frame==null && !suspended) {
       lastTime = performance.now();
-      requestAnimationFrame(step);
+      frame = requestAnimationFrame(step);
     }
-    effects.resize();
     layout(true);
     if (!root.classList.contains("opening")) view.focus({preventScroll:true});
   }
@@ -181,14 +189,38 @@ const liveShow = (() => {
       fullscreen();
     }
   });
-  window.addEventListener("resize",()=>{
-    if (!running) return;
+  // 整个直播生命周期最多持有一个绘制循环，长时间在后台时归还画布。
+  function suspend() {
+    if (!running || suspended) return;
+    suspended=true;
+    gesture=null;
+    cancelAnimationFrame(frame);
+    frame=null;
+    cleanup=setTimeout(()=>{ if (suspended) effects.release(); },15000);
+  }
+  function resume() {
+    if (!suspended || document.hidden) return;
+    clearTimeout(cleanup);
+    suspended=false;
     effects.resize();
     layout();
+    lastTime=performance.now();
+    frame=requestAnimationFrame(step);
+  }
+  document.addEventListener("visibilitychange",()=>document.hidden?suspend():resume());
+  window.addEventListener("pagehide",suspend);
+  window.addEventListener("pageshow",resume);
+  window.addEventListener("resize",()=>{
+    clearTimeout(resizing);
+    resizing=setTimeout(()=>{
+      if (!running || suspended) return;
+      effects.resize();
+      layout();
+    },80);
   });
   window.addEventListener("hashchange",syncRoute);
   window.addEventListener("popstate",syncRoute);
-  reducedMotion.addEventListener("change",()=>{if (running) effects.resize();});
+  reducedMotion.addEventListener("change",()=>{if (running && !suspended) effects.resize();});
   syncRoute();
   return {open, start, refresh:()=>layout(true)};
 })();
