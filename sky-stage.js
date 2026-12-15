@@ -1,10 +1,9 @@
 "use strict";
 
-// 最忙时仍按输出物理像素绘制人物。只减少多余的超采样，粒子另行降档。
-function actorPixels(height,tier,dpr,light) {
-  const native=height*Math.max(1,Math.min(2,dpr||1));
-  const extra=(light ? [1.12,1.06,1,1]:[1.26,1.16,1.06,1])[tier];
-  return Math.min(2560,Math.max(672,Math.ceil(native*extra/32)*32));
+// 角色层与显示器物理像素一一对齐。小窗口用两倍整数采样，避免多次缩放。
+function actorPixels(height,tier,dpr) {
+  const native=Math.max(1,Math.round(height*Math.max(1,Math.min(2,dpr||1))));
+  return Math.min(2560,native*(native<880 && tier<3 ? 2:1));
 }
 
 // 三维摄影机与角色共用坐标。渲染分辨率只随设备、窗口与性能档改变。
@@ -29,9 +28,9 @@ function createSkyStage(refresh) {
       canvas.width=Math.round(pixels*aspect);
       canvas.height=size=pixels;
       try {
-        const gl=canvas.getContext("webgl2",{alpha:true,antialias:false,premultipliedAlpha:true});
+        const gl=canvas.getContext("webgl2",{alpha:true,antialias:pixels<=1450,premultipliedAlpha:true,stencil:false});
         if(!gl) {failed=true;return;}
-        renderer=new T.WebGLRenderer({canvas,context:gl,antialias:false,alpha:true});
+        renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true});
       } catch(error) {
         failed=true;
         console.warn("三维场景初始化失败，已使用原画",error);
@@ -74,7 +73,6 @@ function createSkyStage(refresh) {
   function build(entry) {
     const map=new T.Texture(entry.image);
     map.colorSpace=T.SRGBColorSpace;
-    map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
     map.needsUpdate=true;
     return {...buildRider(T,map,entry.asset),asset:entry.asset,map};
   }
@@ -119,8 +117,11 @@ function createSkyStage(refresh) {
     }
     if(failed || !entry.image.width) return;
     const {x,y,tall,move,tilt,boost}=shot;
-    const dh=targetHeight(w,h,tall);
-    const pixels=actorPixels(dh,tier,devicePixelRatio,state.lightEffects);
+    const dpr=devicePixelRatio || 1;
+    const dh=Math.round(targetHeight(w,h,tall)*dpr)/dpr;
+    const dw=Math.round(dh*aspect*dpr)/dpr;
+    const left=Math.round((x-dw/2)*dpr)/dpr,top=Math.round((y-dh/2)*dpr)/dpr;
+    const pixels=actorPixels(dh,tier,dpr);
     if(!scene) setup(pixels);
     if(!scene) return;
     if(!canvas.isConnected) $("#lakeLight").after(canvas);
@@ -128,11 +129,16 @@ function createSkyStage(refresh) {
       dress(entry);
       canvas.dataset.rider=asset;
     }
-    if(size!==pixels) {
-      renderer.setSize(Math.round(pixels*aspect),pixels,false);
+    const columns=Math.round(pixels*dw/dh);
+    if(size!==pixels || canvas.width!==columns) {
+      renderer.setSize(columns,pixels,false);
       size=pixels;
     }
+    // DOM 图层只走整像素，亚像素运动留给透视投影，避免浏览器再模糊一次眼睛。
+    camera.aspect=dw/dh;
     aimFlightCamera(camera,shot,dh);
+    camera.projectionMatrix.elements[8]-=2*(x-left-dw/2)/dw;
+    camera.projectionMatrix.elements[9]+=2*(y-top-dh/2)/dh;
     maiden.update(t,shot,cast);
     blade.group.rotation.x=tilt;
     blade.update(t,boost,move);
@@ -149,17 +155,17 @@ function createSkyStage(refresh) {
     canvas.style.opacity=shot.visibility;
     function project(name,group,point) {
       tmp.copy(point).applyMatrix4(group.matrixWorld).project(camera);
-      anchors[name].x=x+tmp.x*dh*.5*aspect;
-      anchors[name].y=y-tmp.y*dh*.5;
+      anchors[name].x=left+(1+tmp.x)*dw*.5;
+      anchors[name].y=top+(1-tmp.y)*dh*.5;
     }
     project("tip",blade.group,tmp.set(0,0,1.19));
     project("tail",blade.group,tmp.set(0,0,-1.12));
     project("hilt",blade.group,tmp.set(0,0,-.704));
     for(const name of ["head","palm"]) project(name,maiden.group,maiden.anchors[name]);
-    canvas.style.transform="translate3d("+(x-dh*aspect/2)+"px,"+(y-dh/2)+"px,0)";
+    canvas.style.transform="translate3d("+left+"px,"+top+"px,0)";
     if(displayHeight!==dh) {
       displayHeight=dh;
-      canvas.style.width=dh*aspect+"px";
+      canvas.style.width=dw+"px";
       canvas.style.height=dh+"px";
     }
     return anchors;

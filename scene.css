@@ -217,8 +217,8 @@ html{overscroll-behavior:none;overflow:hidden}
 /* 右下双环独立处理手势，剑阵、纯歌单和开场期间让出画面。 */
 #flightControls{display:none}
 .home:not(.opening,.casting,.menu-open) #flightControls{
-  --dial:clamp(58px,min(5.8vw,10.8vh),94px);--jade:#b6e9ff;
-  display:flex;position:absolute;z-index:1;align-items:center;gap:calc(var(--dial)*.19);
+  --dial:clamp(54px,min(5vw,8.75vh),88px);--jade:#b6e9ff;
+  display:grid;grid-template-columns:repeat(2,var(--dial));position:absolute;z-index:1;align-items:center;gap:calc(var(--dial)*.19);
   right:max(3.3vw,env(safe-area-inset-right));bottom:max(3.9vh,calc(12px + env(safe-area-inset-bottom)));
   touch-action:none;animation:toolsIn .52s ease-out both
 }
@@ -246,7 +246,7 @@ html{overscroll-behavior:none;overflow:hidden}
 @keyframes waitingRobe{to{rotate:360deg}}
 @media(max-aspect-ratio:9/10),(orientation:portrait) and (max-width:650px){
  .home:not(.opening,.casting,.menu-open) #flightControls{
-  --dial:clamp(47px,min(15vw,9vh),76px);flex-direction:column;gap:clamp(9px,1.8vh,18px);
+  display:flex;--dial:clamp(47px,min(15vw,9vh),76px);flex-direction:column;gap:clamp(9px,1.8vh,18px);
   right:max(2.3vw,env(safe-area-inset-right));bottom:max(4.8vh,calc(14px + env(safe-area-inset-bottom)))
  }
  .sky-dial{font-size:max(10px,calc(var(--dial)*.18))}

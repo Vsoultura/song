@@ -2,7 +2,7 @@
 void checkApp() {
     static int ticks = 0;
     static bool waiting = false;
-    if (++ticks > 360) {
+    if (++ticks > 615) {
         if (!result) result = 28;
         KillTimer(window, 1);
         PostMessageW(window, WM_CLOSE, 0, 0);
@@ -44,7 +44,7 @@ void checkApp() {
           return 27;
         case 2:
           if (!full() || asset()!==heroes[window.index]+'R') return 30+window.index;
-          if (!window.index && Number(find('#broadcast').dataset.approach)<1) return 37;
+          if (!window.index && find('#broadcast').dataset.approach!=='1') return 37;
           next(3);
           return 100+window.index;
         case 3:

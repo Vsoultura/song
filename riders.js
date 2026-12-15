@@ -97,6 +97,29 @@ function buildRider(T,map,asset) {
   geometry.setIndex(indices);
   const material=new T.MeshBasicMaterial({map,vertexColors:true,side:T.DoubleSide,alphaTest:.018,
     transparent:true,depthWrite:false});
+  // 缩小时保留绣线，脸部单独按当前屏幕像素的采样范围补偿高频对比。
+  // 远景恢复正常 mip 过滤；透明轮廓、发丝和皮肤亮部不作过锐化。
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.eyeCenter={value:new T.Vector2(art.focus[0]/1024,1-art.focus[1]/1536)};
+    shader.fragmentShader="uniform vec2 eyeCenter;\n"+shader.fragmentShader.replace("#include <map_fragment>",`
+      vec2 sourceSize = vec2(1024.0,1536.0);
+      vec2 dx = dFdx(vMapUv), dy = dFdy(vMapUv);
+      float footprint = max(length(dx*sourceSize),length(dy*sourceSize));
+      float quality = 1.0 - smoothstep(3.7,6.0,footprint);
+      vec2 offset = (vMapUv-eyeCenter)*sourceSize;
+      float facial = quality*(1.0-smoothstep(64.0,130.0,length(offset)));
+      float lod = max(0.0,log2(max(1.0,footprint))-.28*quality-.21*facial);
+      vec4 texel = textureLod(map,vMapUv,lod);
+      if (facial>.005 && texel.a>.96) {
+        vec3 nearby = .25*(
+          textureLod(map,vMapUv+dx,lod).rgb+textureLod(map,vMapUv-dx,lod).rgb+
+          textureLod(map,vMapUv+dy,lod).rgb+textureLod(map,vMapUv-dy,lod).rgb);
+        vec3 diff = clamp(texel.rgb-nearby,-.075*texel.rgb-.009,vec3(.064));
+        texel.rgb = clamp(texel.rgb+.58*facial*diff,0.0,1.0);
+      }
+      diffuseColor *= texel;
+    `);
+  };
   material.forceSinglePass=true;
   const mesh=new T.Mesh(geometry,material);
   mesh.frustumCulled=false;

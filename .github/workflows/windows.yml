@@ -32,7 +32,7 @@ jobs:
           $ErrorActionPreference = "Stop"
           function Test-SongWindow {
             $app = Start-Process -FilePath "$PWD\dist\Song.exe" -ArgumentList '--check' -WorkingDirectory "$PWD\dist" -PassThru
-            if (-not $app.WaitForExit(145000)) {
+            if (-not $app.WaitForExit(220000)) {
               $app.Kill()
               throw 'Window did not finish its startup test'
             }

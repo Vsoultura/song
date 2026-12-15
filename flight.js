@@ -253,12 +253,11 @@ function createFlight(canvas) {
     const foot=x+Math.sin(bank)*below;
     const level=y+Math.cos(bank)*below;
     const az=Math.abs(shot.orbit);
-    const depth=Math.cos(az);
-    const sideProjection=Math.sin(az);
-    const slope=(.107+shot.tilt+depth*(.185+shot.elevation));
+    const sideProjection=Math.max(.175,Math.sin(az));
+    const slope=shot.screenSlope;
     const angle=Math.atan2(slope,sideProjection);
-    const a=(shot.side===1 ? angle:Math.PI-angle)-bank;
-    const reach=art.seat ? .72:.655;
+    const a=shot.side===1 ? angle:Math.PI-angle;
+    const reach=art.seat ? .68:.591;
     const d=span*reach*Math.hypot(sideProjection,slope);
     function along(k) {
       return {x:foot+k*d*Math.cos(a),y:level+k*d*Math.sin(a)+.012*span};

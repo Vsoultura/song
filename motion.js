@@ -226,7 +226,14 @@ function createFlightCamera(refresh,portrait) {
     s.yaw=s.orbit+side*((.063-.126*s.turn+.026*cos(.47*t))*flight+.085*mix*(1-angle));
     s.elevation=altitude*flight-.028*move;
     s.bank=(s.bank*.53+side*(.048*arc-.019*sin(phase+.7)*enter))*(1-mix)*flight;
-    s.tilt=(.79*s.tilt-.058*arc+.022*sin(phase*3)*enter)*flight;
+    // 镜头贴近正前方时，透视会让前端下沉。按俯仰和景深补偿，保留可见剑尖。
+    const depth=cos(angle),sideView=sin(angle);
+    const aimSlope=form===3 ? -.158:form===4 ? .108:form===6 ? -.028:form===1 ? -.021:.041;
+    const slant=(aimSlope+.012*sin(3*phase)-.065*arc)*flight;
+    const floor=(form===2 ? .024:.161);
+    s.tilt=(slant*(.5+.5*sideView)+sin(s.orbit)*s.bank)-
+      depth*(s.elevation+floor)*(.5+.5*enter)*flight;
+    s.screenSlope=slant*(.5+.5*sideView);
     s.turn=cos(angle)**2;
     const push=1+(scale-1)*enter*flight;
     s.span*=push;
@@ -239,8 +246,8 @@ function createFlightCamera(refresh,portrait) {
     s.y+=h*flight*(arc*.032+.008*sin(.68*t)*enter);
     // 跟拍时保留发冠和脚下剑光的安全边距，推近时以额顶为基准升高机位。
     const whole=s.span/Math.max(1,push);
-    const top=whole*(.5+.084*Math.abs(s.elevation))+.034*h;
-    const bottom=h*(tall ? .684:.945)-whole*.49;
+    const top=whole*(.49+.068*Math.abs(s.elevation))+.03*h;
+    const bottom=h*(tall ? .684:.93)-whole*.49;
     if(!tall) s.y+=(limit(s.y,top,Math.max(top,bottom))-s.y)*flight;
     s.y+=((tall ? .36:.496)*h-s.y)*mix*flight;
     s.pan=dragPan*mix*flight;
