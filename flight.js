@@ -26,12 +26,12 @@ function createFlight(canvas) {
   const vista = $(".live-art");
   const root=document.documentElement;
   const castKey=$("#castKey");
-  const images={glider:new Image(),portrait:new Image(),robe:new Image()};
-  const studio=createStudio(images),spell=createSpell();
+  const dancer=new Image();
+  const studio=createSkyStage(dancer,refresh),spell=createSpell();
   let time=0,travel=0,strength=0,casting=false,autoTime=0,due=33;
   let lastWheel=-Infinity;
   const mist = new Image();
-  const sky = new Image();
+  let fallbackBlade;
   let ctx, w, h, edge, tall, last = -Infinity, clock = 0, density = 1;
   let limit = 1000/30, count = 0, sampleStart = 0;
   const tau = Math.PI*2;
@@ -41,14 +41,14 @@ function createFlight(canvas) {
     x:Math.random(),y:Math.random(),z:Math.random(),a:tau*Math.random(),b:Math.random()
   }));
 
+  function refresh() {
+    if(ctx && !document.hidden) draw(0,true);
+  }
   function preload() {
-    if (images.glider.src) return;
-    mist.src = "assets/clouds.webp";
-    sky.src = "assets/vault.webp";
-    for (const [name,img] of Object.entries(images)) {
-      img.addEventListener("load",()=>{ if (ctx) draw(0,true); },{once:true});
-      img.src=porcelain[name] || "assets/glider.webp";
-    }
+    if (dancer.src) return;
+    mist.src="assets/clouds.webp";
+    dancer.addEventListener("load",refresh,{once:true});
+    dancer.src=moonSilk;
   }
 
   function sizeBuffer() {
@@ -173,7 +173,7 @@ function createFlight(canvas) {
     const {tip,hilt,tail}=points;
     const length=Math.hypot(tip.x-hilt.x,tip.y-hilt.y);
     const width=length*.048;
-    const power=(.83-.55*shot.move)*(1-easeRange(shot.close,.22,.67));
+    const power=.83-.55*shot.move;
     ctx.save();
     ctx.translate(hilt.x,hilt.y);
     ctx.rotate(Math.atan2(tip.y-hilt.y,tip.x-hilt.x));
@@ -204,6 +204,41 @@ function createFlight(canvas) {
     glow(glints.ice,tip.x,tip.y,width*2.25,.9,1.33);
     glow(glints.ice,tip.x,tip.y,1.22,.76,width);
     ctx.restore();
+  }
+
+  // WebGL 不可用时保持同一人设、脚底接触点和施法光源。
+  function drawRest(shot,magic,t) {
+    const {x,y,span,bank}=shot;
+    const scale=span/1531;
+    fallbackBlade ||= swordArt(false);
+    const foot=x+Math.sin(bank)*span*.5;
+    const level=y+Math.cos(bank)*span*.5;
+    const a=.071-bank;
+    const d=span*(.58-.181*shot.move);
+    function along(k) {
+      return {x:foot+k*d*Math.cos(a),y:level+k*d*Math.sin(a)+.012*span};
+    }
+    function onArt(px,py) {
+      const dx=(px-532)*scale,dy=(py-766)*scale;
+      return {x:x+dx*Math.cos(bank)+dy*Math.sin(bank),y:y-dx*Math.sin(bank)+dy*Math.cos(bank)};
+    }
+    const palm=onArt(948,510);
+    if(magic>0) spell.backdrop(ctx,w,h,t,magic,shot.tall,palm);
+    ctx.save();
+    ctx.globalAlpha=1;
+    ctx.globalCompositeOperation="source-over";
+    ctx.translate(foot,level+.012*span);
+    ctx.rotate(a);
+    ctx.drawImage(fallbackBlade,-d,-.04*d,d*2,.12*d);
+    ctx.restore();
+    ctx.save();
+    ctx.globalCompositeOperation="source-over";
+    ctx.globalAlpha=1;
+    ctx.translate(x,y);
+    ctx.rotate(-bank);
+    ctx.drawImage(dancer,-532*scale,-766*scale,1024*scale,1536*scale);
+    ctx.restore();
+    return {tip:along(1),hilt:along(-.68),tail:along(-1),head:onArt(557,151),palm};
   }
 
   function cast(on,automatic=false) {
@@ -268,22 +303,16 @@ function createFlight(canvas) {
     const magic=easeRange(strength,.55,.96);
     travel+=dt*(.97+shot.boost*1.65)*(1-shot.move*.85);
     ctx.clearRect(0,0,w,h);
-    const zoom=1.057+.065*shot.boost+.086*(1-shot.enter)+.16*shot.close;
-    const shift=tall?0:(.205+.142*Math.sin(shot.orbit))*w;
+    const zoom=1.057+.065*shot.boost+.086*(1-shot.enter)+.074*shot.turn;
+    const shift=tall?0:(.103+.182*shot.turn-.025*shot.boost)*w;
     vista.style.transform="translate3d("+shift+"px,"+(-62*shot.lift)+"%,0) scale("+zoom+")";
     heavens(t);
-    const anchors=studio.frame(w,h,t,shot,strength,canvas.width/w,tall,density<1);
     slipstream(shot,false);
-    const origin=anchors?.palm || {x:shot.x,y:shot.y-.13*edge};
-    if (magic>0) spell.backdrop(ctx,w,h,t,magic,tall,origin);
-    if (anchors) {
-      if(shot.close<.67) wake(anchors,t,shot);
-    } else if(images.glider.naturalWidth && (studio.unavailable || (images.robe.complete && images.portrait.complete))) {
-      const dh=Math.min(tall?h*.51:h*.758,w*(tall ? .78:.623))*(.22+.78*shot.enter);
-      ctx.globalAlpha=1;
-      ctx.globalCompositeOperation="source-over";
-      ctx.drawImage(images.glider,shot.x-dh*.596,shot.y-dh*.49,dh*1.062,dh);
-    }
+    let anchors=studio.frame(w,h,t,shot,strength,canvas.width/w,density<1);
+    if(anchors && magic>0) spell.backdrop(ctx,w,h,t,magic,tall,anchors.palm);
+    if(!anchors && dancer.naturalWidth) anchors=drawRest(shot,magic,t);
+    const origin=anchors?.palm || {x:shot.x,y:shot.y};
+    if (anchors) wake(anchors,t,shot);
     slipstream(shot,true,anchors?.head);
     if (strength>.28) {
       const a=easeRange(strength,.28,.81),r=a*edge*(.073+.009*Math.sin(t*4));
