@@ -40,6 +40,32 @@ async function test() {
     }
   });
   assert(bones>=46 && meshes.length<=8 && triangles<125000);
+  const byName=name=>meshes.find(m=>m.name===name);
+  const face=byName("Porcelain"),lashes=byName("Lids"),eyes=byName("Eyes");
+  assert(eyes && eyes.geometry.attributes.position.count>1000,"缺少独立眼球");
+  assert(face.geometry.attributes.position.count>15000,"头部模型未更新");
+  assert.equal(glb.scene.getObjectByName("Xueji").userData.credits,file("assets/xueji-CREDITS.txt"));
+  // 直接检查导出的形态键。脸和睫毛在同一时刻闭合，形变不能牵动下颌、鼻梁、发际线。
+  for(const mesh of [face,lashes]) {
+    const {attributes,morphAttributes}=mesh.geometry;
+    const delta=morphAttributes.position[mesh.morphTargetDictionary.Blink];
+    assert(mesh.geometry.morphTargetsRelative);
+    let left=0,right=0;
+    for(let i=0;i<delta.count;i++) {
+      const shift=Math.hypot(delta.getX(i),delta.getY(i),delta.getZ(i));
+      if(shift<1e-6) continue;
+      const x=attributes.position.getX(i),y=attributes.position.getY(i);
+      assert(shift<.018 && Math.abs(x)>.01 && Math.abs(x)<.05 && y>1.33 && y<1.38,
+        "眨眼超出眼周 "+[mesh.name,i,x,y,shift]);
+      if(x<0) left++; else right++;
+    }
+    assert(left>100 && right>100);
+  }
+  for(const [t,amount] of [[3,0],[3.42,1],[4,0],[8.11,1],[9,0]]) {
+    actor.update(t,flightShot(t,1920,1080),0);
+    assert.equal(face.morphTargetInfluences[0],amount);
+    assert.equal(lashes.morphTargetInfluences[0],amount);
+  }
   assert(Math.abs((snowAngle(56)-snowAngle(0))-Math.PI*2)<1e-9);
   const camera=new T.PerspectiveCamera(18,1.42,80,90000);
   const pos=new T.Vector3(),palm=new T.Vector3();

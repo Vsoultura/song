@@ -3,3 +3,4 @@
 
 /dist/
 /windows/build/
+__pycache__/

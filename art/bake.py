@@ -6,6 +6,7 @@ from collections import defaultdict
 from math import asin, cos, sin, sqrt, exp, pi, tau
 from pathlib import Path
 import bpy
+from head import make_head, makeup
 from mathutils import Vector
 
 HERE = Path(__file__).resolve().parent
@@ -20,7 +21,7 @@ V = Vector
 head = 'Head'
 root = 'Root'
 body = 'Spine'
-silk, veil, ink, skin, metal, iris = 'Satin', 'Gossamer', 'Hair', 'Skin', 'Jewels', 'Porcelain'
+silk, veil, ink, skin, metal, porcelain = 'Satin', 'Gossamer', 'Hair', 'Skin', 'Jewels', 'Porcelain'
 ivory, blue, silver, gold, jade, white = 'fffaff','addbfc','e2f6ff','ffda91','53dce4','ffffff'
 peach = 'f2c9bc'
 
@@ -120,11 +121,30 @@ def grid(mat,n,m,point,reverse=False):
 def oval(mat,p,r,c,w,n=9,m=6,tilt=0):
     def surface(u,v):
         a = (u-.5)*tau
-        q = (v-.5)*(pi-.003)
+        q = (v-.5)*pi
         x,y=r[0]*sin(a)*cos(q),r[1]*sin(q)
         return ((p[0]+x*cos(tilt)-y*sin(tilt),p[1]+x*sin(tilt)+y*cos(tilt),p[2]+r[2]*cos(a)*cos(q)),
                 color(c,.69+.31*v),w)
-    grid(mat,n,m,surface)
+    # Triangle fans at both poles eliminate two rings of almost-zero area triangles.
+    b=parts[mat]
+    rings=[]
+    for j in range(m+1):
+        ring=[]
+        for i in range(1 if j in (0,m) else n):
+            point,tone,w=surface(i/n,j/m)
+            ring.append(len(b.pos))
+            b.pos.append(xyz(point))
+            b.rgba.extend((*tone,1.))
+            b.uv.append((i/n,j/m))
+            b.weights.append({w:1} if isinstance(w,str) else w)
+        if j:
+            prev=rings[-1]
+            for i in range(n):
+                a,k=i,(i+1)%n
+                if j==1: b.faces.append((prev[0],ring[k],ring[a]))
+                elif j==m: b.faces.append((prev[a],prev[k],ring[0]))
+                else: b.faces.append((prev[a],prev[k],ring[k],ring[a]))
+        rings.append(ring)
 
 
 def tube(mat,points,r,c,w,n=6,m=None,axis=(1,0,0),uv=None):
@@ -155,7 +175,7 @@ def thread(points,r=1.6,c=gold,w=head,m=None,mat=metal):
 
 
 def jewel(p,r=5,c=jade,w=head):
-    oval(metal,p,(r,r*1.16,r),c,w,7,5)
+    oval(metal,p,(r,r*1.16,r),c,w,6,4)
 
 
 def blossom(p,r,w=head,spin=0):
@@ -163,76 +183,17 @@ def blossom(p,r,w=head,spin=0):
     for i in range(5):
         q=tau*i/5+spin
         oval(metal,(x+r*.55*cos(q),y+r*.55*sin(q),z+.8*cos(i)),
-             (.30*r,.55*r,.19*r),white if i%2 else blue,w,6,4,q-pi/2)
+             (.30*r,.55*r,.19*r),white if i%2 else blue,w,5,4,q-pi/2)
     jewel((x,y,z+r*.23),r*.257,gold,w)
 
 
-# Face profile, front features and occipital volume. The UV chart stops at the temples.
-def width(y):
-    return curve([(0,2),(3,14),(9,25),(23,42),(42,56),(65,65),(89,70),(120,72),(151,67),
-                  (171,57),(190,35),(199,2)],y)
-
-
-def facepoint(a,y):
-    x=sin(a)*width(y)
-    ca=cos(a)
-    z0=curve([(0,61),(9,43),(24,20),(46,4),(75,-2),(130,-1),(184,1),(199,1)],y)
-    front=curve([(0,63),(5,70),(16,73),(24,72),(34,74),(48,76),(68,76),(87,75),
-                 (100,74),(115,78),(136,78),(158,72),(176,59),(191,35),(199,3)],y)
-    rear=curve([(0,2),(12,15),(33,42),(56,67),(85,83),(123,88),(157,78),(184,53),(199,3)],y)
-    z=z0-rear*abs(ca) if ca<0 else z0+(front-z0)*ca**.76
-    if ca>0:
-        X=abs(x)
-        nose=10*bell(x/8.7)*bell((y-76)/26)+11.8*bell(x/10)*bell((y-60)/8)+5*bell((X-9)/6)*bell((y-55)/6)
-        cheek=4.7*bell((X-34)/18)*bell((y-71)/16)
-        lid=-6*bell((X-30)/21)*bell((y-96)/14)+3.3*bell((X-30)/13)*bell((y-96)/6)
-        lips=(3.8*bell((y-38)/3)+3.2*bell((y-32)/3.1))*bell(x/16)
-        z+=(nose+cheek+lid+lips)*ramp(0,.35,ca)
-    return x,y+1262,z+5
-
-
-def face(u,v):
-    a=(u-.5)*tau
-    y=v*199
-    x,h,z=facepoint(a,y)
-    # Keep the whole back of the jaw inside an empty patch of cheek.
-    # Sampling the center of the atlas here would duplicate the mouth below the ears.
-    t=min(.351,abs(x)/160,.82*width(y)/160)
-    if cos(a)<=0:
-        t=min(.351,.82*width(y)/160)
-    return (x,h,z),white,head,(.5+(t if x>0 else -t),min(.977,.023+y/161))
-
-
-grid(iris,96,74,face)
-closed=[]
+# Use the original character's fitted hair cap over an independently rigged face.
+closed=make_head(parts,grid,xyz,blend,weight)
 for s in (-1,1):
-    oval(skin,(s*70,1339,-1),(10,23,14),peach,head)
-    oval(skin,(s*75,1340,5),(6,14,9),'edbab4',head)
-    # Eyelids are a separate pair of skinned patches. A shape key moves the
-    # lashes along the curvature of the socket without scaling the face.
-    def lid(u,v,close):
-        x=13+43*u
-        arc=sin(u*pi)**.78
-        y=91+7*u+8.25*arc-14.9*arc*close
-        top=93+6*u+11*arc
-        h=y+(top-y)*v
-        a=asin(x/width(h))
-        X,Y,Z=facepoint(s*a,h)
-        return (X,Y,Z+(.65+.82*close)*arc-.2)
-    # Upper lashes and a fine rose lid shadow.
-    for k in (0,1):
-        def patch(u,v):
-            r=v if k==0 else -.082*(1-v)
-            pos=lid(u,r,0)
-            p=lid(u,r,1)
-            closed.append(xyz(p))
-            shade=blend("a16569","efd0bf",v**.6) if not k else "351c2f"
-            return pos,shade,head,(u,1-v if not k else 1.)
-        grid("Lids",27,6 if not k else 1,patch,s<0)
     # Pendant earrings
-    pendant=chain('Drop'+str(s),[(s*74,1320,6)],head)[-1]
-    jewel((s*74,1321,6),4.8,gold,head)
-    thread([(s*74,1321,6),(s*78,1306,9),(s*80,1285,11)],.96,gold,pendant)
+    pendant=chain('Drop'+str(s),[(s*74,1320,-4)],head)[-1]
+    jewel((s*74,1320,-4),4.8,gold,head)
+    thread([(s*74,1320,-4),(s*78,1306,9),(s*80,1285,11)],.96,gold,pendant)
     jewel((s*78,1306,9),4,white,pendant)
     oval(metal,(s*80,1284,11),(4.3,10,4.3),jade,pendant)
 
@@ -251,12 +212,17 @@ def lock(points,r,w=head,id=0,n=9,m=None,spread=.62,axis=(1,0,0)):
 
 def scalp(u,v):
     a=(u-.5)*tau
-    rise=209-(209-(39+112*ramp(-.22,.97,cos(a))-6*bell(a/.26)))*(1-v)**1.55
-    x,y,z=facepoint(a,min(rise*.941,199))
-    return (x*1.12,y+7,z*1.12-4),hairtone(3*a,v),head
+    line=53+98*ramp(-.39,.97,cos(a))-6*bell(a/.31)
+    line+=51*bell((cos(a)+.155)/.27)
+    rise=209-(209-line)*(1-v)**1.55
+    r=curve([(39,48),(60,61),(80,72),(109,76),(140,76),(159,70),(179,58),(195,41),(209,1)],rise)
+    d=curve([(39,47),(60,73),(80,94),(109,103),(140,99),(159,90),(179,74),(195,50),(209,1)],rise)
+    z=d*cos(a)-8-6*bell((rise-86)/18)*bell(cos(a)/.3)
+    r-=10*bell((rise-82)/24)*bell(cos(a)/.31)
+    return (r*sin(a),rise+1262,z),hairtone(3*a,v),head
 
 
-grid(ink,64,19,scalp)
+grid(ink,60,18,scalp)
 oval(ink,(0,1455,-41),(56,53,57),'28253f',head,23,14)
 for i in range(8):
     a=i/8*tau
@@ -264,20 +230,27 @@ for i in range(8):
           (32*sin(a+1.45),1498,-42+31*cos(a+1.45)),(0,1505,-40)],[17,18,15,5],id=i)
 for side in (-1,1):
     s=side
+    # Broad swept wings, fine baby hairs, tapered temple curls.
+    for j in range(6):
+        lock([(-9+s*2*j,1412+j*4,85-j*2),(s*(17+2*j),1417+j*5,84-j*2),
+              (s*(51+2*j),1401+j*6,66-j*4),(s*(69+j),1374+j*7,38-j*5),
+              (s*(73+j),1372+j*5,1-j*6),(s*62,1398+j*4,-47),(s*23,1443,-70)],
+             [3,14,17,15,14,9,2],id=j,spread=.55,m=22,n=8,axis=(0,1,0))
     for j in range(5):
-        lock([(s*(-5+j),1414+j*6,80-4*j),(s*(27+j*2),1415+j*6,79-5*j),
-              (s*(61+j),1398+j*7,54-5*j),(s*(73+j),1388+j*6,14-6*j),
-              (s*64,1395+j*6,-38),(s*26,1443,-75)],
-             [2,12,17,13,4],id=j,spread=.42,axis=(0,1,0))
-    lock([(s*5,1413,81),(s*29,1415,78),(s*60,1392,55),(s*66,1352,42),
-          (s*64,1304,56),(s*92,1242,90),(s*81,1192,120),(s*63,1161,120)],
-         [6,7,5,4,3,2,.1],id=4,n=10,m=29)
-    lock([(s*64,1394,48),(s*72,1361,28),(s*74,1330,30),(s*67,1296,53),(s*89,1240,66)],
-         [8,7,5,3,.1],id=5)
-    thread([(s*19,1414,79),(s*43,1406,71),(s*60,1389,57),(s*61,1364,49)],
-           .73,'332d47',head,14,ink)
+        lock([(-9,1416+j,84),(s*24,1414-j*2,84),(s*(56+j),1385-j*2,61),
+              (s*(64+j),1350,47),(s*(62+2*j),1309,50),(s*(76+j),1264,61),
+              (s*(83+2*j),1217+5*j,73),(s*(73-3*j),1174+10*j,100)],
+             [1,4,6,5,4,2,1,.1] if j<2 else [.5,1.6,1.45,1,1,.8,.4,.06],id=j,n=7 if j<2 else 5,m=26)
+    lock([(s*60,1392,55),(s*71,1359,34),(s*70,1319,27),(s*67,1284,39),(s*83,1237,65)],
+         [8,6,4,2,.1],id=5)
+    # The part behind the ear sweeps up into the bun and covers the nape.
+    for j in range(4):
+        lock([(s*(58-j*3),1389,-36-j*10),(s*(68-2*j),1340,-38-8*j),
+              (s*(57-j*3),1295,-45-9*j),(s*(46-3*j),1264,-67-8*j),
+              (s*45,1196,-125-j*11)],
+             [17,18,21,16,2],id=j,m=13,n=7,spread=.71,axis=(0,0,1))
     for k in range(6):
-        lock([(s*(49+k),1375,-24),(s*(57+k*3),1335,-43),(s*(42+4*k),1270,-55-8*k),
+        lock([(s*(49+k),1375,-24),(s*(57+k*3),1335,-33),(s*(42+4*k),1270,-43-8*k),
               (s*(64+6*k),1190,-120-25*k),(s*(135+10*k),1080,-275-45*k),
               (s*(173+k*5),1020+12*k,-460-32*k),(s*(218-k*6),995+19*k,-620-32*k)],
              [18,15,14,17,11,5,.12] if k<3 else [6,6,4,6,3,.17],w=lambda t:weight([head,'Tress'+('0' if s<0 else '2')+'0','Tress'+('0' if s<0 else '2')+'1'],t*t),id=k)
@@ -286,7 +259,18 @@ for side in (-1,1):
         lock([(s*(-3+k),1415+k*3,83-k*2),(s*(18+2*k),1416+k*2,82-k*2),
               (s*(45+2*k),1403+k*2,70-k*3),(s*(66+k),1382+k*4,46-k),
               (s*(66+2*k),1360+k*5,30-k*3)],
-             [1,3.1,2.6,1.7,.1],id=k,m=15,n=6,spread=.6,axis=(0,1,0))
+             [1,3.1,2.6,1.7,.1],id=k,m=12,n=5,spread=.6,axis=(0,1,0))
+    # Stray locks taper clear of the cheek, with an asymmetric part.
+    for j in range(4):
+        off=j*1.7
+        lock([(-9,1417+j,85),(s*15-7,1405+j,88),(s*47-6,1389+off,77),
+              (s*(58+off),1367,60),(s*(62+off),1328,55),(s*(57+off),1288+7*j,64)],
+             [1,2.9,2.4,1.4,.8,.06] if j==0 else [.5,1.2,.7,.61,.4,.06],id=j,m=17,n=5)
+    # A light, asymmetrical tendril over the far temple.
+    for j in range(2):
+        lock([(-10,1417,86),(s*14-8,1405+j*3,89),(s*44-8,1386+j*5,81),
+              (s*58-3,1360+j*5,62),(s*56,1326+j*7,62),(s*(64+j),1303+7*j,66)],
+             [1.6,1.4,1.14,.92,.6,.08],id=11+j,m=16,n=5)
     # Ornamental hair combs with branching gold stems and clusters of frost flowers.
     thread([(s*18,1453,28),(s*73,1456,-2),(s*137,1478,-20)],2.2)
     for i in range(3):
@@ -334,11 +318,11 @@ for i,s in enumerate((-1,0,1)):
                (x*2.95+dx*1.4,1160+tip,-reach*.86),(x*3.22+dx*1.4,1116+tip+crest*.4,-reach)]
         rad=r(9,21) if j<6 else r(1.4,4.7)
         lock(paths,[rad*.73,rad*1.16,rad,rad*.88,rad*.46,rad*.16,.18],
-             lambda t:weight(flow,t),i*5+j,10 if j<5 else 6,26,.39)
+             lambda t:weight(flow,t),i*5+j,9 if j<6 else 5,23 if j<6 else 21,.39)
         if j<5:
             sheen=[(a,b+rad*.55*(1-(k/6)**2),c) for k,(a,b,c) in enumerate(paths)]
             tube(ink,sheen,lambda t:(1.5*(1-t)+.1,1.25*(1-t)+.1),
-                 '575375',lambda t:weight(flow,t),4,23)
+                 '575375',lambda t:weight(flow,t),4,17)
 
 # The lower half falls from the nape, under the longer windblown tresses.
 for i in range(11):
@@ -349,16 +333,7 @@ for i in range(11):
     flow=['Head','Tress10','Tress11','Tress12']
     lock([(x*.75,1370,-51),(x*1.26,1270,-85),(x*1.38,1200,-115),(x*1.74+reach*.6,1120+bias*.57,-234),
           (x*2.6+reach*1.4,1030+68*sin(i*4),-381),(x*3.26+reach*2.6,995-85*d+bias*1.4,-560),(x*3.8+reach*3.6,895+88*cos(i)+bias,-735+reach*2)],
-         [21,23,26,23,13,4,.1],lambda t:weight(flow,t**1.6),i,8,23,.37)
-# Neck and fitted crossed silk bodice.
-def neck(u,v):
-    h=1147+175*v
-    r=curve([(1147,61),(1180,62),(1218,42),(1252,36),(1286,38),(1322,43)],h)
-    a=(u-.5)*tau
-    return (r*sin(a),h,8+cos(a)*r*.89),color(peach,.90-.37*ramp(1222,1280,h)),weight([body,'Throat',head],2*v-1)
-
-
-grid(skin,32,17,neck)
+         [21,23,26,23,13,4,.1],lambda t:weight(flow,t**1.6),i,8,19,.37)
 # height, shoulder span, half depth, center
 bust=[(860,125,93,-5),(912,99,74,0),(987,106,82,8),(1042,125,101,21),(1090,140,109,26),
       (1127,149,94,21),(1164,162,81,9),(1185,159,70,4),(1205,111,56,2),(1218,48,39,2)]
@@ -377,7 +352,7 @@ def bodice(u,v):
     return ((r+fl)*sin(a),h,z+(d+fl)*cos(a)),ivory,torso(h),(u*3,.015+.79*v)
 
 
-grid(silk,63,30,bodice)
+grid(silk,58,24,bodice)
 
 
 def crossing(side):
@@ -400,7 +375,9 @@ def crossing(side):
 crossing(-1)
 crossing(1)
 for s in (-1,1):
-    thread([(s*30,1241,-14),(s*39,1236,5),(s*35,1224,32),(s*20,1204,60),(0,1190,74)],1.8,gold,body)
+    tube(metal,[(0,1241,-29),(s*29,1241,-17),(s*39,1236,5),(s*36,1224,33),
+                (s*20,1204,63),(0,1190,74)],1.8,gold,
+         lambda t:weight([body,'Throat'],ramp(.82,.28,t)),5,15)
 jewel((0,1190,74),6,jade,body)
 
 # Each skirt layer has a separate, weighted arc following the wind.
@@ -425,7 +402,7 @@ def skirt(index):
         shade=.91+.079*wave-.14*back+.07*v
         c=blend(('d7edff',ivory,white)[index],('85b6f3','bbdcff','d3ecff')[index],v*v)
         return (x,h,z),color(c,shade),weight(wind,d),((u*3+.05*index),1-v)
-    grid(veil if index==2 else silk,98,21,surface,True)
+    grid(veil if index==2 else silk,92,18,surface,True)
     for v in (.975,1.):
         rim=[surface(i/110,v) for i in range(111)]
         tube(metal,[k[0] for k in rim],1.7 if v==1 else 1.1,silver if v==1 else gold,
@@ -466,7 +443,7 @@ def belt(u,v):
     return ((r+q)*sin(a),h,z+(d+q)*cos(a)),blend('64aacb','cef8ff',v),torso(h),(3*u,.54*v)
 
 
-grid(silk,50,12,belt)
+grid(silk,48,10,belt)
 for f in (.012,.107,.87,.981):
     stripe=[belt(j/60,f) for j in range(61)]
     tube(metal,[k[0] for k in stripe],2.2,gold if f in (.012,.981) else silver,
@@ -529,7 +506,7 @@ for s in (-1,1):
         else:
             w=weight(folds,edge)
         return p,color(ivory,.86+.11*cos(a*6-v*5)),w,(u*1.7,v*.93)
-    grid(veil,35,19,drape)
+    grid(veil,32,18,drape)
     edge=[drape(k/44,1) for k in range(45)]
     tube(metal,[k[0] for k in edge],2,gold,lambda t:edge[round(44*t)][2],5,44)
     # Brocade cuff, bracelet and finger joints.
@@ -599,10 +576,10 @@ for mat,b in parts.items():
     item=bpy.data.objects.new(mat,mesh)
     scene.collection.objects.link(item)
     item.parent=ob
-    if mat=="Lids":
+    if mat in closed:
         item.shape_key_add(name="Basis",from_mix=False)
         blink=item.shape_key_add(name="Blink",from_mix=False)
-        for vert,p in zip(blink.data,closed):
+        for vert,p in zip(blink.data,closed[mat]):
             vert.co=p
     groups={key:item.vertex_groups.new(name=key) for key in bones}
     for i,w in enumerate(b.weights):
@@ -621,8 +598,10 @@ for mat,b in parts.items():
     col.layer_name=attr.name
     col.location=(-720,180)
     base=col.outputs['Color']
-    if mat in (iris,silk,veil):
-        name='face.jpg' if mat==iris else 'brocade.jpg'
+    if mat in (porcelain,silk,veil):
+        name='Petals.png' if mat==porcelain else 'brocade.jpg'
+        if mat==porcelain:
+            textures[name]=makeup(bpy)
         if name not in textures:
             image=bpy.data.images.load(str(HERE/name))
             image.pack()
@@ -641,13 +620,16 @@ for mat,b in parts.items():
     if mat==veil:
         bsdf.inputs['Alpha'].default_value=.68
     mesh.materials.append(m)
-    print(mat,len(b.pos),2*len(b.faces))
+    print(mat,len(b.pos),sum(len(f)-2 for f in b.faces))
+rights=(HERE.parent/'assets/xueji-CREDITS.txt').read_text()
+bpy.data.texts.new("Model credits").write(rights)
+ob["credits"]=rights
 bpy.context.view_layer.update()
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/'Xueji.blend'),compress=True)
 target=OUT/'Xueji.glb'
 bpy.ops.export_scene.gltf(filepath=str(target),export_format='GLB',export_animations=False,
-                          export_skins=True,export_vertex_color="ACTIVE",export_yup=True)
+                          export_extras=True,export_skins=True,export_vertex_color="ACTIVE",export_yup=True)
 # One self-contained asset for file://, Pages, and WebView2. No CDN, no loader fetch().
 encoded=base64.b64encode(gzip.compress(target.read_bytes(),compresslevel=7,mtime=0)).decode()
 (HERE.parent/'assets/xueji.js').write_text('document.currentScript.model="'+encoded+'";\n')

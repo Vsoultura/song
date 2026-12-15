@@ -100,7 +100,7 @@
 | `motion.js`、`flight.js` | 飞行轨迹、机位与姿态、云层、剑光和画质调节 |
 | `sky-stage.js` | 三维场景、光照、掌心和灵剑的屏幕投影、资源回收 |
 | `xueji.js`、`assets/xueji.js` | 三维人物控制、相机环绕、GLB 离线加载与骨骼动作 |
-| `art/bake.py`、`art/*.jpg` | Blender 建模和绑定脚本，妆面与织锦纹样 |
+| `art/bake.py`、`art/head.py`、`art/head.npz`、`art/brocade.jpg` | Blender 建模与绑定、头部几何、妆面生成与织锦纹样 |
 | `wardrobe.js` | 人物与剑式选择、双环交互、记忆、预加载和缓存 |
 | `maiden.js`、`riders.js` | 原版和新增角色的分层曲面、各视角骨点、头颈、手臂、发梢、裙摆与侧坐动作 |
 | `silk.js`、`spirit.js` | 披帛、掌中光蝶、灵剑和剑穗 |
@@ -119,7 +119,7 @@
 
 ## 直播时的资源管理
 
-开场按屏幕比例选取一幅月湖背景，开场画布控制在 194 万像素以内。切口完全展开后释放画布，转场结束后移除开场层和相关监听器。纯净直播直达链接跳过开场图片。歌单和背景共享一个动画循环，列表在原有曲目后只额外保留一屏用于循环。人物附近的粒子反复使用同一组位置参数，绸带与剑光轨迹使用固定长度的数组，不保存历史帧。雪霁采用七组蒙皮网格、70 根骨骼和独立的眨眼形态键。Three.js 在运行时计算发丝、裙摆、广袖、手指和施法动作。全身和近景共用同一个模型，环绕时由相机改变方位。主角、飞剑和披帛为实时三维，远景为月夜插画和多层视差云雾。
+开场按屏幕比例选取一幅月湖背景，开场画布控制在 194 万像素以内。切口完全展开后释放画布，转场结束后移除开场层和相关监听器。纯净直播直达链接跳过开场图片。歌单和背景共享一个动画循环，列表在原有曲目后只额外保留一屏用于循环。人物附近的粒子反复使用同一组位置参数，绸带与剑光轨迹使用固定长度的数组，不保存历史帧。雪霁采用八组蒙皮网格和 70 根骨骼。双眼使用独立的眼球网格，眼睑与睫毛同步眨动，施法时视线跟随抬手。Three.js 在运行时计算发丝、裙摆、广袖、手指和施法动作。全身和近景共用同一个模型，环绕时由相机改变方位。主角、飞剑和披帛为实时三维，远景为月夜插画和多层视差云雾。
 
 五位原画仙子采用 2.5D 分层动画。每个视角的完整原画映射在有纵深的曲面上，脸部随头颈整体转动。相机只在前方小范围内跟拍，不展示原画未包含的侧后方。披帛、灵剑和光蝶在同一个三维场景中运动。WebGL 2 不可用时用相同原画绘制，保留飞入、云层、粒子和剑阵，省略关节动作和三维饰物。
 
@@ -133,7 +133,7 @@
 
 ## 人物动画检查
 
-运行 `node tests/snow.cjs`，从实际发布资源解出 GLB，检查骨骼权重、环绕轨迹、全身与近景构图、手腕连续性。此测试不绘制贴图，改模后还需检查浏览器里的正侧背面和施法画面。
+运行 `node tests/snow.cjs`，从实际发布资源解出 GLB，检查骨骼权重、眨眼形变范围、环绕轨迹、全身与近景构图、手腕连续性。此测试不绘制贴图，改模后还需检查浏览器里的正侧背面和施法画面。
 
 运行 `node tests/cadence.cjs`，用 60 至 240 Hz 的模拟显示时钟检查帧率上限、降档、暂停、恢复与轻量模式。
 
@@ -141,4 +141,6 @@
 
 ## 素材
 
-雪霁的网格和绑定由项目内的 Blender 脚本生成，妆面与刺绣为本项目生成的纹样。三维渲染使用随项目分发的 Three.js 0.160.1 和同版本的 GLTFLoader，附 [MIT 许可](assets/vendor/three-LICENSE.txt)。月湖与悬剑、云海、人物原画、月夜行舟和直播用的横竖屏山水均为本项目生成的素材。项目内使用 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng) 和 [Noto Serif SC](https://github.com/google/fonts/tree/main/ofl/notoserifsc) 字体子集，随附 [Ma Shan Zheng 许可](assets/fonts/mashanzheng-OFL.txt) 和 [Noto Serif SC 许可](assets/fonts/notoserifsc-OFL.txt)。分发时保留许可文件。
+雪霁的头部网格取自 bladesero 的 [Base Female Head](https://sketchfab.com/3d-models/base-female-head-d83ff5134b71441380a52fc6c4f834f3)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。项目从原模型提取网格，重新塑形、着色与绑定，重建双眼、睫毛与眨眼动作。妆面、发饰、衣裙及其余网格由项目内的 Blender 脚本与织锦纹样生成。分发模型及其衍生版本时请保留[头部模型署名](assets/xueji-CREDITS.txt)。
+
+三维渲染使用随项目分发的 Three.js 0.160.1 和同版本的 GLTFLoader，附 [MIT 许可](assets/vendor/three-LICENSE.txt)。月湖与悬剑、云海、人物原画、月夜行舟和直播用的横竖屏山水均为本项目生成的素材。项目内使用 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng) 和 [Noto Serif SC](https://github.com/google/fonts/tree/main/ofl/notoserifsc) 字体子集，随附 [Ma Shan Zheng 许可](assets/fonts/mashanzheng-OFL.txt) 和 [Noto Serif SC 许可](assets/fonts/notoserifsc-OFL.txt)。分发时保留许可文件。

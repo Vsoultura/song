@@ -1,0 +1,12 @@
+雪霁 / Xueji
+
+The head geometry is adapted from “Base Female Head” by bladesero.
+https://sketchfab.com/3d-models/base-female-head-d83ff5134b71441380a52fc6c4f834f3
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Mesh obtained from the Objaverse 1.0 archive of Sketchfab, UID d83ff5134b71441380a52fc6c4f834f3.
+Changes include extracting and reorienting the skin topology, reshaping the
+features, fitting the neck, new color and texture work, independent eyes,
+eyelid shape keys, lashes, hair, costume and skeletal rig.
+No endorsement is implied. Retain this attribution with redistributed copies.

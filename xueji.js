@@ -4,7 +4,7 @@
 async function loadSnow(T) {
   const bytes=await new Promise((resolve,reject)=>{
     const script=document.createElement("script");
-    script.src="assets/xueji.js?v=19";
+    script.src="assets/xueji.js?v=20";
     const timer=setTimeout(()=>finish(false),30000);
     function finish(ok) {
       clearTimeout(timer);
@@ -32,18 +32,22 @@ async function loadSnow(T) {
 }
 
 // 用同一套骨骼变形和视空间布光，无阴影贴图、全屏后处理或逐帧纹理上传。
-function snowMaterial(T,source) {
+function snowMaterial(T,source,gaze) {
   const kind=source.name;
   const eyelids=kind==="Lids",face=kind==="Porcelain" || eyelids,skin=kind==="Skin";
   const hair=kind==="Hair",jewel=kind==="Jewels",gauze=kind==="Gossamer";
   const m=new T.MeshLambertMaterial({
     name:kind,vertexColors:true,map:source.map,side:T.DoubleSide,
-    transparent:gauze || eyelids,depthWrite:!gauze && !eyelids,opacity:gauze ? .65:1
+    transparent:gauze,depthWrite:!gauze,opacity:gauze ? .65:1
   });
   m.forceSinglePass=true;
   m.customProgramCacheKey=()=>kind;
   m.onBeforeCompile=shader=>{
-    if(hair || face) {
+    if(kind==="Eyes") {
+      shader.uniforms.gaze={value:gaze};
+      shader.fragmentShader="uniform vec2 gaze;\n"+shader.fragmentShader;
+    }
+    if(hair || kind==="Eyes") {
       shader.vertexShader="varying vec2 surfaceUV;\n"+shader.vertexShader.replace("#include <uv_vertex>",
         "#include <uv_vertex>\n surfaceUV=uv;");
       shader.fragmentShader="varying vec2 surfaceUV;\n"+shader.fragmentShader;
@@ -56,24 +60,33 @@ function snowMaterial(T,source) {
       float glint=pow(max(0.,dot(normal,normalize(eye+sun))),${jewel?"34.":"19."});
       vec3 moon=vec3(.50,.81,1.)*(.54+.46*normal.y);
       vec3 fill=mix(vec3(.32,.36,.61),vec3(1.07,1.03,1.04),key*key);
-      ${face ? "fill=mix(vec3(.58,.50,.65),vec3(1.15,1.08,1.06),key);" : ""}
-      outgoingLight=diffuseColor.rgb*fill+moon*rim*${hair?".23":skin?".16":".52"}
-                    +vec3(1.,.93,.82)*glint*${jewel?".87":hair?".058":skin?".021":".095"};
+      ${face ? "fill=mix(vec3(.55,.45,.52),vec3(1.028,1.014,1.),key*key);" : ""}
+      outgoingLight=diffuseColor.rgb*fill+moon*rim*${hair?".23":face?".09":skin?".16":".52"}
+                    +vec3(1.,.93,.82)*glint*${jewel?".87":hair?".058":face?".021":skin?".021":".095"};
       ${hair ? `
         float w=surfaceUV.x*97.+.24*sin(surfaceUV.y*12.);
         float strands=.21*sin(w*2.)+.14*cos(w*5.)+.25*sin(w*.78);
         float band=pow(abs(sin(surfaceUV.y*5.8+.43*sin(surfaceUV.x*6.))),8.);
         float detail=clamp(1.-fwidth(w)*.24,0.,1.);
         outgoingLight*=.77+detail*strands*.78;
-        outgoingLight+=vec3(.033,.05,.085)*band*key*(.48+.7*detail*strands);
+        outgoingLight+=vec3(.043,.062,.112)*band*key*(.48+.7*detail*strands);
       ` : ""}
-      ${kind==="Porcelain" ? `
-        vec2 d=vec2(abs(surfaceUV.x-.5)-.19,surfaceUV.y-.382);
-        float light=1.-smoothstep(.004,.024,length(d));
-        outgoingLight+=vec3(.105,.15,.22)*light;
+      ${kind==="Eyes" ? `
+        vec2 d=(surfaceUV-.5)*2.-gaze;
+        float r=length(d);
+        float phi=atan(d.y,d.x);
+        float stria=.7+.1*sin(41.*phi+3.*r)+.17*sin(74.*phi-5.*r);
+        vec3 iris=mix(vec3(.048,.055,.11),vec3(.15,.39,.59),smoothstep(-.22,.79,d.y))*stria;
+        iris*=.23+.77*(1.-smoothstep(.71,1.,r));
+        iris=mix(vec3(.016,.009,.019),iris,smoothstep(.41,.62,r));
+        vec3 sclera=mix(vec3(.29,.22,.29),vec3(.82,.7,.68),smoothstep(-.4,.4,d.y));
+        outgoingLight=mix(iris,sclera,smoothstep(.94,1.03,r));
+        outgoingLight*=.58+.42*smoothstep(-.61,.36,d.y);
+        outgoingLight+=vec3(.038,.085,.128)*(1.-smoothstep(.04,.42,length(d-vec2(.31,.68))));
+        outgoingLight+=vec3(.76,.9,1.)*(1.-smoothstep(.10,.18,length(d+vec2(.21,.33))));
+        outgoingLight+=vec3(.73,.86,1.)*(1.-smoothstep(.04,.096,length(d-vec2(.28,.37))));
       ` : ""}
-      ${skin ? "outgoingLight*=vec3(.96,.86,.87);" : ""}
-      ${eyelids ? "diffuseColor.a*=1.-smoothstep(.64,.998,surfaceUV.y);" : ""}
+      ${skin ? "outgoingLight*=vec3(1.,.96,.97);" : ""}
       #include <opaque_fragment>
     `);
   };
@@ -83,6 +96,7 @@ function snowMaterial(T,source) {
 function snowRig(T,rig) {
   const group=new T.Group();
   const b=Object.create(null);
+  const gaze=new T.Vector2();
   const anchors={head:new T.Vector3(),palm:new T.Vector3(),pin:new T.Vector3()};
   rig.scale.setScalar(1000);
   rig.traverse(o=>{
@@ -91,13 +105,14 @@ function snowRig(T,rig) {
     // 形变后边界可超出静止时的包围球。始终只有一位主角，不重新遍历顶点。
     o.frustumCulled=false;
     const src=o.material;
-    o.material=snowMaterial(T,src);
+    o.material=snowMaterial(T,src,gaze);
     src.dispose();
   });
   group.add(rig);
   const {sin,cos}=Math;
   const inverse=new T.Matrix4();
   const lids=rig.getObjectByName("Lids");
+  const face=rig.getObjectByName("Porcelain");
   const locks=[],trains=[];
   for(let i=0;i<3;i++) {
     locks.push(Array.from({length:5},(_,j)=>b["Tress"+i+j]));
@@ -116,7 +131,11 @@ function snowRig(T,rig) {
     const cycle=t%11.8;
     const blink=at=>easeRange(cycle,at-.095,at)*(1-easeRange(cycle,at+.015,at+.14));
     lids.morphTargetInfluences[0]=blink(3.42)+blink(8.11);
-    lids.material.opacity=easeRange(lids.morphTargetInfluences[0],.015,.29);
+    face.morphTargetInfluences[0]=lids.morphTargetInfluences[0];
+    // A small shared eye movement leads the head toward the raised palm.
+    // Both pupils follow the same direction, without moving skin or eyelids.
+    gaze.set(.047*sin(.74*t)-.036*sin(.49*t)-.14*gather-.058*open,
+      .021*sin(t*1.13)+.097*gather-.025*open);
     group.rotation.x=tilt;
     b.Spine.rotation.set(.04+.095*boost+.016*breath-.066*lift,-.156+.105*sin(t*.62)+.18*lift,
       -.5*bank+.016*cos(t*.89));
