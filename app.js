@@ -16,8 +16,7 @@ try {
 const state = restoreSession(stored, songs);
 let favoritesOnly = false;
 let toastTimer;
-let rollTimer;
-let rollingSong;
+
 let storageWarning = false;
 
 function escapeHTML(text) {
@@ -107,9 +106,11 @@ function removeFrom(key, title) {
   state[key] = state[key].filter(item => item !== title);
 }
 
-function add(song) {
+function add(song, challenge = "") {
   if (state.queue.includes(song.title)) return;
   removeFrom("sung", song.title);
+  if (challenge) state.challenges[song.title] = challenge;
+  else delete state.challenges[song.title];
   state.queue.push(song.title);
   refreshSong(song);
 }
@@ -123,9 +124,9 @@ function filterChanged() {
 search.addEventListener("input", filterChanged);
 search.addEventListener("focus", stopScroll);
 
-function show(title, html, back = false) {
-  clearInterval(rollTimer);
-  rollingSong = null;
+function show(title, html, back = false, mode = "") {
+  stopStage();
+  panel.className = mode;
   stopScroll();
   hideSpeeds();
   const message = $("#toast");
@@ -141,10 +142,7 @@ function show(title, html, back = false) {
 }
 
 panel.addEventListener("close", () => {
-  if (!panel.open) {
-    clearInterval(rollTimer);
-    rollingSong = null;
-  }
+  if (!panel.open) stopStage();
   if (panel.contains($("#toast"))) document.body.append($("#toast"));
 });
 panel.addEventListener("click", event => {
@@ -154,19 +152,18 @@ panel.addEventListener("click", event => {
       event.clientY < rect.top || event.clientY > rect.bottom) panel.close();
 });
 
-function spotlight(song, label, again = "", back = false) {
+function detail(song) {
   const queued = state.queue.includes(song.title);
   const done = state.sung.includes(song.title);
-  show(label, `<div class="spotlight">
+  show("点歌", `<div class="spotlight">
       <span class="num">—　${song.number}　—</span>
       <h3>${songName(song)}</h3>
     </div>
     <div class="choices">
-      ${again ? action(again, "再来一曲", "shuffle") : action("copy", "复制点歌口令", "copy", "glass pill", song.id)}
+      ${action("copy", "复制点歌口令", "copy", "glass pill", song.id)}
       ${queued ? action("queue", "查看队列", "queue", "primary pill") :
         action("add", done ? "再唱一次" : "加入队列", "plus", "primary pill", song.id)}
-    </div>
-    ${again ? action("copy", "复制点歌口令", "copy", "link", song.id) : ""}`, back);
+    </div>`);
 }
 
 async function copyText(content) {
@@ -182,7 +179,7 @@ async function copyText(content) {
 function queueView() {
   const rows = (names, done) => names.map((title, i) => {
     const song = byName.get(title);
-    return `<div class="row"><span class="num">${i + 1}</span><span class="row-name">${songName(song)}</span>
+    return `<div class="row"><span class="num">${i + 1}</span><span class="row-name">${songName(song)}${state.challenges[title] ? `<small>${escapeHTML(state.challenges[title])}</small>` : ""}</span>
       <div class="row-actions">${done ? action("restore", "回到待唱", "", "small", song.id) :
         (i ? iconButton("promote", "置顶", "up", song.id) : "") +
         action("sung", "唱完", "check", "small", song.id) + iconButton("remove", "移出队列", "close", song.id)}
@@ -194,6 +191,7 @@ function queueView() {
     ${state.sung.length ? `<h3 class="sub">本场已唱 · ${state.sung.length}</h3>${rows(state.sung, true)}` : ""}
     <div class="choices">
       ${state.queue.length || state.sung.length ? action("copyList", "复制本场", "copy") : ""}
+      ${state.sung.length || state.queue.length ? action("poster", "生成海报", "art") : ""}
       ${state.sung.length || state.drawn.length || state.queue.length ? action("reset", "开始新场", "", "glass pill") : ""}
     </div>`);
 }
@@ -205,53 +203,6 @@ function noCandidates() {
   } else {
     show("暂无可抽曲目", `<p>当前列表中的歌都在待唱或已唱里了。可以换个筛选条件，或在队列里开始新场。</p>${action("queue", "查看队列", "queue", "primary pill")}`);
   }
-}
-
-// 同一场内跨搜索和收藏共享抽签记录。重开一轮只放回当前范围的签。
-function draw(restart = false, rolling = false) {
-  const pool = available(currentList(), state);
-  if (!pool.length) return noCandidates();
-  if (restart) {
-    const scope = new Set(pool.map(song => song.title));
-    state.drawn = state.drawn.filter(name => !scope.has(name));
-  }
-  const choices = pool.filter(s => !state.drawn.includes(s.title));
-  if (!choices.length) {
-    show("本轮已抽完", `<p>当前列表的可选曲目都抽过了。再开一轮会继续避开待唱和已唱。</p>${action(rolling ? "reroll" : "redraw", "再开一轮", "shuffle", "primary pill")}`);
-    return;
-  }
-  if (!rolling || choices.length === 1) return finishDraw(sample(choices)[0], rolling);
-  show("喊停抽歌", `<p>观众喊停，按空格或点下方按钮定格。</p>
-    <div id="reel" aria-hidden="true"></div>
-    ${action("freeze", "停！就这首", "pause", "pill primary")}`, true);
-  panel.querySelector('[data-action="freeze"]').focus({preventScroll:true});
-  const reel = $("#reel");
-  function tick() {
-    const next = sample(choices.filter(item => item !== rollingSong))[0];
-    rollingSong = next;
-    reel.textContent = reducedMotion.matches ? "抽签中…" : next.title;
-  }
-  tick();
-  rollTimer = setInterval(tick, 155);
-}
-
-function finishDraw(song, rolling) {
-  state.drawn.push(song.title);
-  save();
-  spotlight(song, rolling ? "喊停抽歌" : "随机一曲", rolling ? "roll" : "random", rolling);
-}
-
-function games() {
-  const size = available(currentList(), state).length;
-  const item = (key, symbol, label, detail) =>
-    `<button class="game" data-action="${key}">${icon(symbol)}
-      <span><b>${label}</b><small>${detail}</small></span>${icon("down")}</button>`;
-  show("更多玩法", `<p>当前可选 ${size} 首，已排除待唱和已唱。</p>
-    ${item("roll", "shuffle", "喊停抽歌", "让歌名滚起来，观众喊停就定格")}
-    ${item("trio", "dice", "弹幕三选一", "抽三个候选，按观众投票选一首")}
-    ${item("flower", "flower", "飞花令", "指定一个字，抽一首含它的歌")}
-    ${item("guess", "help", "猜歌名", "看拼音首字母抢答，逐步揭晓")}
-    <button class="link" data-action="help">查看玩法与快捷键</button>`);
 }
 
 function trio() {
@@ -290,7 +241,7 @@ function drawFlower(char) {
     return;
   }
   flowerChar = char;
-  spotlight(sample(matches)[0], "飞花令 · " + escapeHTML(char), "anotherWord", true);
+  reelDraw(matches, { title:"飞花令 · " + escapeHTML(char), again:"anotherWord" });
 }
 panel.addEventListener("submit", event => {
   event.preventDefault();
@@ -315,7 +266,7 @@ function help() {
   show("使用说明", `<div class="help">
     <h3>观众点歌</h3><p>搜歌名、全拼、首字母或编号，如“大鱼”、“dayu”、“dy”或“011”。点歌名复制口令，发到直播间。爱心用于本机收藏。</p>
     <h3>唱见排歌</h3><p>按 ＋ 加入本机队列，可以置顶、移出、标记唱完或复制本场歌单。观众的操作不会自动同步过来。</p>
-    <h3>随机与互动</h3><p>只从当前搜索或收藏范围选歌，跳过待唱和已唱。随机一曲每轮不重复。弹幕投票由唱见手动确认结果。</p>
+    <h3>随机与互动</h3><p>只从当前搜索或收藏范围选歌，跳过待唱和已唱。随机一曲、喊停、转盘、翻牌和盲盒共享抽签记录。抽取时按空格可定格或跳过，右上角可开关音效。弹幕投票由唱见手动确认结果。</p>
     <h3>自动滚动</h3><p>点右侧箭头调速。鼠标移到曲目上暂时停住，移开继续。手动滑动、搜索或打开弹窗会停止。滚到底后自动回到首行。</p>
     <h3>快捷键</h3><p>空格 滚动或暂停　/ 搜索　R 随机　Q 队列　Esc 关闭</p>
   </div>`);
@@ -438,6 +389,7 @@ function updatePace() {
 function editQueue(key, song) {
   const title = song.title;
   removeFrom("queue", title);
+  if (key === "remove") delete state.challenges[title];
   if (key === "promote") state.queue.unshift(title);
   if (key === "sung") state.sung.push(title);
   if (key === "restore") {
@@ -456,6 +408,7 @@ document.addEventListener("click", event => {
   if (!button) return;
   const {action: key, id, value} = button.dataset;
   const song = songs[Number(id) - 1];
+  if (gameAction(key, button)) return;
   switch (key) {
     case "close": panel.close(); break;
     case "help": help(); break;
@@ -481,10 +434,10 @@ document.addEventListener("click", event => {
       else state.favorites.push(song.title);
       refreshSong(song);
       break;
-    case "detail": spotlight(song, "点歌"); break;
+    case "detail": detail(song); break;
     case "copy": copyText("点歌《" + song.title + "》"); break;
     case "add":
-      add(song);
+      add(song, button.dataset.challenge);
       if (panel.open) panel.close();
       toast(`《${song.title}》已加入队列 · 第 ${state.queue.length} 首`);
       break;
@@ -496,7 +449,7 @@ document.addEventListener("click", event => {
     case "copyList":
       copyText([["待唱", state.queue], ["已唱", state.sung]]
         .filter(([, list]) => list.length)
-        .map(([name, list]) => name + "\n" + list.map((t,i) => `${i+1}. ${t}`).join("\n")).join("\n\n"));
+        .map(([name, list]) => name + "\n" + list.map((t,i) => `${i+1}. ${t}${state.challenges[t] ? " · " + state.challenges[t] : ""}`).join("\n")).join("\n\n"));
       break;
     case "reset":
       show("开始新场", `<p>将清空待唱、已唱和随机抽签记录，保留收藏。</p>
@@ -506,17 +459,12 @@ document.addEventListener("click", event => {
       state.queue = [];
       state.sung = [];
       state.drawn = [];
+      state.challenges = {};
       save();
       render();
       panel.close();
       toast("已开始新场");
       break;
-    case "games": games(); break;
-    case "random": draw(); break;
-    case "redraw": draw(true); break;
-    case "roll": draw(false, true); break;
-    case "reroll": draw(true, true); break;
-    case "freeze": if (rollingSong) finishDraw(rollingSong, true); break;
     case "trio": trio(); break;
     case "flower": flower(); break;
     case "word": drawFlower(value); break;
@@ -526,7 +474,7 @@ document.addEventListener("click", event => {
       $("#hint").textContent = "第一个字是「" + song.title[0] + "」";
       button.disabled = true;
       break;
-    case "reveal": spotlight(song, "谜底揭晓", "guess", true); break;
+    case "reveal": celebrate(song, {title:"谜底揭晓", again:"guess"}); break;
     case "scroll":
       hideSpeeds();
       toggleScroll();
@@ -546,11 +494,6 @@ document.addEventListener("click", event => {
 });
 
 document.addEventListener("keydown", event => {
-  if (rollingSong && panel.open && event.key === " " && !event.repeat) {
-    event.preventDefault();
-    finishDraw(rollingSong, true);
-    return;
-  }
   if (panel.open || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
   if (event.key === "Escape") {
     hideSpeeds();
@@ -562,7 +505,7 @@ document.addEventListener("keydown", event => {
     if (event.key === "Enter") {
       search.blur();
       const list = currentList();
-      if (list.length === 1) spotlight(list[0], "点歌");
+      if (list.length === 1) detail(list[0]);
     }
     return;
   }
@@ -576,7 +519,7 @@ document.addEventListener("keydown", event => {
     if (!event.repeat) toggleScroll();
   }
   if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(event.key)) stopScroll();
-  if (!event.repeat && event.key.toLowerCase() === "r") draw();
+  if (!event.repeat && event.key.toLowerCase() === "r") startDraw("random");
   if (!event.repeat && event.key.toLowerCase() === "q") queueView();
 });
 

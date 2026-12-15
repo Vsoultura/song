@@ -8,7 +8,7 @@ function parseSongs(source) {
     if (!title || byTitle.has(title)) continue;
     const id = byTitle.size + 1;
     byTitle.set(title, {
-      id, title, number: String(id).padStart(3, "0"),
+      id, title, syllables, number: String(id).padStart(3, "0"),
       pinyin: syllables.join("").toLowerCase(),
       initials: syllables.map(word => word[0]).join("").toLowerCase()
     });
@@ -35,6 +35,10 @@ function restoreSession(saved, songs) {
     favorites: list("favorites"),
     queue: list("queue").filter(title => !sung.includes(title)),
     sung, drawn: list("drawn"),
+    sound: saved?.sound === true,
+    challenges: Object.fromEntries([...list("queue"), ...sung]
+      .filter(title => typeof saved?.challenges?.[title] === "string")
+      .map(title => [title, saved.challenges[title]])),
     pace: [0.5, 1, 2].includes(saved?.pace) ? saved.pace : 1
   };
 }
