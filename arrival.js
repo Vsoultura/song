@@ -61,7 +61,7 @@
   }
   function transition() {
     const reveal=calm ? easeRange(age,0,.24):easeRange(age,1.05,1.7);
-    const stamp=calm ? 1:easeRange(age,1.55,1.86);
+    const stamp=calm ? 1:easeRange(age,1.32,1.71);
     seal.style.opacity=stamp;
     seal.style.transform="scale("+(1+.43*(1-stamp)-.056*Math.sin(stamp*Math.PI))+")";
     const settle=calm ? 0:easeRange(age,2.29,3.11);

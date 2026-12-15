@@ -53,7 +53,7 @@ async function poster(source) {
     ctx.fillText(day.replaceAll("-","  ·  "),72,108);
     ctx.fillStyle = "#fff4df";
     ctx.font = "72px Brush, serif";
-    ctx.fillText("央央大宝歌单",68,209);
+    ctx.fillText("歌单",68,209);
     ctx.textAlign = "center";
     ctx.font = "600 42px Verse, serif";
     ctx.fillStyle = "#ffcad9";
@@ -93,7 +93,7 @@ async function poster(source) {
     img.src = png;
     const download = document.createElement("a");
     download.href = png;
-    download.download = `央央大宝歌单-${title}-${day}.png`;
+    download.download = `歌单-${title}-${day}.png`;
     download.className = "primary pill";
     download.textContent = "保存海报";
     preview.replaceChildren(img,download);

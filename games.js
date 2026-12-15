@@ -101,7 +101,7 @@ panel.addEventListener("submit",event=>{
   const song = pool[hash % pool.length];
   const note = poems[(hash>>>12)%poems.length];
   reelDraw(pool,{title:"姻缘歌签",hint:"正在求签",again:"fortune",againLabel:"换个昵称",
-    note: name+" · "+note,copy:`央央大宝歌单 · ${today}\n${name} 的姻缘歌签《${song.title}》\n${note}`},song);
+    note: name+" · "+note,copy:`歌单 · ${today}\n${name} 的姻缘歌签《${song.title}》\n${note}`},song);
 });
 
 let chain = [];

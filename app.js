@@ -11,6 +11,10 @@ try {
   stored = JSON.parse(localStorage.getItem(storageKey));
 } catch { /* 隐私浏览模式下仍可在当前页面使用。 */ }
 const state = restoreSession(stored, songs);
+// 桌面版和直播直达链接首次使用时给推流留出余量，之后沿用用户的选择。
+if(typeof stored?.lightEffects!=="boolean" && new URLSearchParams(location.search).get("obs")==="1") {
+  state.lightEffects=true;
+}
 let toastTimer;
 
 let storageWarning = false;

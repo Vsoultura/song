@@ -5,19 +5,13 @@ html{overscroll-behavior:none;overflow:hidden}
   position:fixed;z-index:2;top:max(3.4vh,env(safe-area-inset-top));left:max(1.5%,env(safe-area-inset-left));right:3.6%;
   display:flex;align-items:center;justify-content:space-between;pointer-events:none
 }
-.brand{position:relative;display:inline-flex;align-items:center;gap:.15em;white-space:nowrap;
+.brand{position:relative;display:flex;align-items:center;white-space:nowrap;
   color:#fff4d8;font:400 clamp(36px,min(3.6vw,6.5vh),84px)/1 var(--brush);
   filter:drop-shadow(0 .05em .08em #050a26) drop-shadow(0 0 .18em #03133382)}
-.calligraphy{position:relative;letter-spacing:.045em;padding:.09em 0;
-  background:linear-gradient(172deg,#ffdfa3 4%,#fffdf5 37%,#fff9eb 60%,#efc481 95%);
-  background-clip:text;-webkit-background-clip:text;color:transparent}
-.calligraphy::after{content:"";position:absolute;left:2%;right:-1%;bottom:0;height:.115em;opacity:.85;
-  background:linear-gradient(90deg,transparent,#ffe3ac 48%,#dba760 92%,transparent);
-  clip-path:polygon(0 63%,34% 32%,72% 10%,98% 26%,72% 29%,91% 55%,72% 46%,59% 59%,20% 93%,52% 49%)}
 .song-seal{display:flex;align-items:center;justify-content:center;font-size:.53em;height:2.65em;
   width:1.47em;writing-mode:vertical-rl;letter-spacing:.035em;color:#fff0c8;rotate:5deg;
   background:url("assets/song-seal.svg") center/contain no-repeat;text-shadow:0 1px 2px #530b1d}
-@media(forced-colors:active){.calligraphy,.song-seal{color:CanvasText}}
+@media(forced-colors:active){.song-seal{color:CanvasText}}
 
 .tools{display:flex;align-items:center;gap:clamp(9px,1vw,24px);pointer-events:auto}
 .tool,.dial-extras button,#closeDial{width:42px;aspect-ratio:1;border-radius:50%;
@@ -171,7 +165,7 @@ html{overscroll-behavior:none;overflow:hidden}
 #welcome{position:absolute;left:0;top:0;width:max-content;pointer-events:none;opacity:0;transform-origin:0 0;
   font-size:min(13vw,11.4vh,155px);line-height:1;will-change:transform,opacity}
 #welcome .brand{font-size:1em}
-.salute{display:flex;align-items:center;justify-content:center;gap:1.15em;position:absolute;width:100%;bottom:120%;
+.salute{display:flex;align-items:center;justify-content:center;gap:1.15em;position:absolute;left:50%;translate:-50% 0;width:max-content;white-space:nowrap;bottom:119%;
   font:600 .275em/1 var(--serif);color:#ffdfac;letter-spacing:.58em;padding-left:.58em;text-shadow:0 2px 14px #061530}
 .salute::before,.salute::after{content:"";height:.43em;width:4.15em;
   background:linear-gradient(90deg,transparent,#ffdaa2);
