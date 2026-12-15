@@ -104,7 +104,14 @@ search.addEventListener("input",refreshSearch);
 $("#searchToggle").addEventListener("click",()=>searchPane.hidden ? openSearch() : resetSearch());
 $("#clearSearch").addEventListener("click",resetSearch);
 $("#scroll").addEventListener("click",liveShow.open);
+panel.addEventListener("click",e=>{
+  if (!e.target.closest('a[href="#live"]') || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  liveShow.open();
+});
 window.addEventListener("keydown",e=>{
+  // 直播页已经处理过的 Esc 不能同时关闭首页搜索。
+  if (e.defaultPrevented) return;
   const classes = document.documentElement.classList;
   if (!classes.contains("home") || classes.contains("opening") || panel.open ||
       e.isComposing || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
