@@ -1,21 +1,51 @@
 "use strict";
 
-// 前侧跟拍。升降和转向略早于相机，剑、人物与拖尾使用同一套局部坐标。
+function easeRange(value,lo=0,hi=1) {
+  const n=Math.max(0,Math.min(1,(value-lo)/(hi-lo)));
+  return n*n*(3-2*n);
+}
+
+// 时间、画面位置、透视尺寸、侧倾。首尾在同一个远景衔接，平飞段比转弯段长。
+const route = [
+  [0,.19,.31,.21,-.06], [2.3,.29,.29,.39,-.1], [5.5,.36,.536,.98,0],
+  [9.7,.39,.52,1,.015], [12.4,.54,.283,.49,-.155], [14,.681,.335,.477,.105],
+  [16,.648,.492,.752,.19], [18.5,.478,.537,.626,.15], [19.55,.383,.518,.46,.045],
+  [20.65,.42,.589,.49,.096], [22.5,.575,.674,.556,-.11], [24.55,.712,.647,.52,-.095],
+  [26,.636,.612,.677,-.075], [29.4,.484,.543,1.034,.017],
+  [34,.462,.534,1.016,-.015], [40,.448,.527,1.031,.023], [44,.459,.538,.998,.01],
+  [45.5,.456,.55,.962,-.05],[48,.286,.487,.65,.098],[50,.157,.37,.31,.12],
+  [51,.153,.343,.249,.1],[52,.19,.31,.21,-.06]
+];
+const lap=route[route.length-1][0];
+function routePoint(t) {
+  const i=Math.max(1,route.findIndex(p=>p[0]>t));
+  const p=route[i-1], q=route[i], prev=route[i-2] || p, next=route[i+1] || q;
+  const dt=q[0]-p[0], u=(t-p[0])/dt, v=1-u;
+  const key=j=>p[j]+(q[j]-p[j])*u*u*(3-2*u)
+    +u*v*dt*(v*(q[j]-prev[j])/(q[0]-prev[0])-u*(next[j]-p[j])/(next[0]-p[0]));
+  return {x:key(1),y:key(2),size:key(3),bank:key(4)};
+}
 function flightShot(t,w,h) {
   const tall=w/h<=.9 || (w<=h && w<=650);
   const low=!tall && h<=550;
-  const a=Math.min(1,Math.max(0,(t-.22)/3.22));
-  const u=a*a*(3-2*a);
-  const turn=Math.sin(.47*t+.42);
-  const drift=.67*turn+.33*Math.sin(.83*t);
-  const lift=.018*Math.sin(1.19*t+.26)+.011*Math.sin(.68*t);
-  const z=1+3.4*(1-u)**2+.044*Math.sin(t*.71)+.025*Math.cos(t*.27);
-  const height=Math.min(h*(tall ? .435:low ? .664:.765),w*(tall ? .86:w/h<=1.2 ? .423:.457))/z;
-  const x=w*((tall ? .50:w/h<=1.2 ? .263:.296)
-    +(tall ? .025:.036)*drift-(tall ? .08:.09)*(1-u));
-  const y=h*((tall ? .336:low ? .571:.538)+lift*(tall ? .58:1)-(tall ? .088:.26)*(1-u));
-  const bank=.025*Math.cos(1.19*t)+.021*Math.sin(.57*t)-.048*(1-u);
-  return {x,y,height,bank,drift,lift,u};
+  const beat=Math.max(0,t)%lap, path=routePoint(beat);
+  const rear=beat>=14 && beat<19.55 || beat>=45.5 && beat<51;
+  const forward=beat>=24.55 && beat<45.5;
+  const dir=rear || forward ? -1:1;
+  const corner=Math.min(Math.abs(beat-14),Math.abs(beat-19.55),Math.abs(beat-24.55),
+    Math.abs(beat-45.5),Math.abs(beat-51));
+  const cut=1-easeRange(corner,.016,.41);
+  const boost=Math.max(1-easeRange(corner,.1,2.65),
+    easeRange(beat,9.75,12.45)*(1-easeRange(beat,14,16.35)));
+  const drift=.67*Math.sin(.47*t+.42)+.33*Math.sin(.83*t);
+  const lift=.015*Math.sin(1.19*t+.26)+.01*Math.sin(.68*t);
+  const height=Math.min(h*(tall ? .449:low ? .653:.758),w*(tall ? .79:w/h<=1.2 ? .397:.454))*path.size;
+  const left=!tall && ((beat>=12 && beat<17.96) || (beat>=22 && beat<27.6));
+  const x=w*(tall ? .5+(path.x-.45)*.29 : path.x-(low || w/h<=1.5 ? (left ? -.031:.036) : 0));
+  const y=h*((tall ? .35+(path.y-.54)*.51:Math.max(low ? .375:.248,path.y)+(low ? .052:0))+lift);
+  const bank=path.bank+.021*Math.cos(1.19*t)+.016*Math.sin(.57*t);
+  return {x:x+w*.014*drift,y,height,bank,drift,lift,boost,cut,dir,left,beat,
+    pose:forward?"approach":rear?"reverse":"glider"};
 }
 
 // 在人物局部坐标里求解发丝和纱带。每节保持定长，角速度受阵风、相邻节和阻尼影响。
@@ -116,7 +146,7 @@ function createSilks() {
 }
 
 // 眼睑闭合很快，睁开稍慢。用独立轮廓覆盖眼睛，保持原有脸型。
-function blink(ctx,t) {
+function blink(ctx,t,pose) {
   const phase=t%23.7;
   const d=phase<10?phase-6.15:phase<17?phase-13.7:phase-19.56;
   if (d<0 || d>.225) return;
@@ -135,6 +165,21 @@ function blink(ctx,t) {
     ctx.moveTo(x1,y1);
     ctx.quadraticCurveTo(cx,cy+dy*v,x2,y2);
     ctx.stroke();
+  }
+  if (pose==="reverse") {
+    lid(336,126,346,126,341,121,10,"#bba1ab");
+    lid(359,126,379,119,367,115,14,"#b398a3");
+    return;
+  }
+  if (pose==="approach") {
+    lid(424,129,451,135,438,126,15,"#ba9eaa");
+    lid(470,131,497,124,485,120,19,"#ba9eaa");
+    return;
+  }
+  if (pose==="caster") {
+    lid(477,152,506,162,495,150,19,"#bb9eaa");
+    lid(532,162,560,152,546,150,19,"#bb9eaa");
+    return;
   }
   lid(842,100,864.5,108,857,98,15,"#b39aa7");
   lid(880.5,113.5,892,115,886,108,14,"#b599a4");

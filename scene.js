@@ -113,7 +113,7 @@ window.addEventListener("keydown",e=>{
   // 直播页已经处理过的 Esc 不能同时关闭首页搜索。
   if (e.defaultPrevented) return;
   const classes = document.documentElement.classList;
-  if (!classes.contains("home") || classes.contains("opening") || panel.open ||
+  if (!classes.contains("home") || classes.contains("opening") || classes.contains("casting") || panel.open ||
       e.isComposing || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
   if (e.key==="Escape") {
     e.preventDefault();

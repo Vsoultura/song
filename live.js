@@ -90,7 +90,9 @@ const liveShow = (() => {
     if (!running || suspended || document.hidden) return;
     const elapsed = Math.max(0,Math.min(90,time-lastTime));
     lastTime = time;
-    if (!document.hidden && !paused && !gesture && loopLength && !panel.open && !root.classList.contains("menu-open") && !root.classList.contains("opening")) {
+    const free=!paused && !gesture && !panel.open && !root.classList.contains("menu-open") && !root.classList.contains("opening");
+    if (free && effects===flight) flight.autoCast();
+    if (free && !flight.casting && loopLength) {
       offset = (offset + elapsed*rowHeight*state.pace/2650)%loopLength;
       paint();
     }
@@ -159,23 +161,39 @@ const liveShow = (() => {
   view.addEventListener("pointermove",e=>{
     if (gesture?.id!==e.pointerId) return;
     if (Math.abs(e.clientY-gesture.start)>5) gesture.moved = true;
-    if (gesture.moved) scrub(gesture.y-e.clientY);
+    if (gesture.moved && !flight.casting) scrub(gesture.y-e.clientY);
     gesture.y = e.clientY;
   });
   view.addEventListener("pointerup",e=>{
     if (gesture?.id!==e.pointerId) return;
-    if (!gesture.moved) paused = !paused;
+    if (flight.casting) {
+      const dy=gesture.start-e.clientY;
+      if (!gesture.moved) flight.control("pause");
+      else if (Math.abs(dy)>32) flight.control("move",Math.sign(dy));
+    } else if (!gesture.moved) paused = !paused;
     gesture = null;
   });
   view.addEventListener("lostpointercapture",()=>{gesture=null;});
   view.addEventListener("wheel",e=>{
     if (e.ctrlKey) return;
     e.preventDefault();
+    if (flight.casting) {
+      if (e.deltaY) flight.control("wheel",Math.sign(e.deltaY));
+      return;
+    }
     scrub(e.deltaY * (e.deltaMode===1 ? 18 : e.deltaMode===2 ? score.clientHeight : 1));
   },{passive:false});
   window.addEventListener("keydown",e=>{
     if (!running || panel.open || root.classList.contains("opening") || root.classList.contains("menu-open")
         || e.target.matches("input,textarea") || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (flight.casting && e.key.toLowerCase()!=="f") {
+      if (e.key===" " && e.target.closest("button")) return;
+      const action={"Escape":"close"," ":"pause","ArrowLeft":-1,"ArrowUp":-1,"ArrowRight":1,"ArrowDown":1}[e.key];
+      if (!action) return;
+      e.preventDefault();
+      if (!e.repeat) flight.control(typeof action==="number" ? "move":action,action);
+      return;
+    }
     if (e.key==="Escape" && root.classList.contains("live")) {
       e.preventDefault();
       if (!e.repeat) leave();

@@ -36,7 +36,8 @@ html{overscroll-behavior:none;overflow:hidden}
   radial-gradient(ellipse 44% 15% at 13% 0,#040d2bab,transparent),
   linear-gradient(90deg,transparent 48%,#0414312b 59%,#080e2d70 89%,#070c2538),
   linear-gradient(0deg,#080e302e,transparent 19%)}
-.home .live-score{justify-self:end;align-self:center;width:37.8%;height:74%;margin:7vh 3.7% 0 0}
+.home .live-score{justify-self:end;align-self:center;width:30.5%;height:64%;
+  margin:7vh max(38px,2.8vw,env(safe-area-inset-right)) 0 0}
 .home .live-thread{top:1%;height:98%;background:linear-gradient(transparent,#f6d7a83d 15%,#ffdeb590,#f6d7a83d 85%,transparent)}
 .home .live-glow{left:-6%;width:112%;background:radial-gradient(ellipse,#f0d7b622,transparent 68%)}
 .home .live-glow::before{width:7px;height:7px;rotate:45deg;background:#ffebc2;left:calc(50% - 3px);
@@ -53,11 +54,11 @@ html{overscroll-behavior:none;overflow:hidden}
 .still .live-song:only-child{grid-column:1/-1;justify-self:center;width:50%;padding-left:0;justify-content:center}
 .no-match{color:#ffe3cb;font:600 clamp(16px,1.6vw,31px) var(--serif);text-align:center}
 @media(max-aspect-ratio:3/2){
- .home .live-score{width:41%;margin-right:2.8%}
+ .home .live-score{width:34.5%}
  .home .live-song{padding-left:7%;gap:3%}
 }
 @media(max-aspect-ratio:6/5){
- .home .live-score{width:45%;height:68%;margin-right:1.8%}
+ .home .live-score{width:38.5%;height:61%}
  .home .live-name{font-size:min(12cqw,calc(66cqw / var(--chars)),calc(var(--staff)*.46));letter-spacing:.035em}
  .home .live-id{font-size:7cqw}
 }
@@ -72,14 +73,20 @@ html{overscroll-behavior:none;overflow:hidden}
  #petalKey::before,#petalKey::after{inset:-4px}
 }
 @media(max-height:550px) and (orientation:landscape){
- .home .live-score{width:42%;height:74%;margin:13vh 2.5% 0 0}
+ .home .live-score{width:36%;margin-top:13vh}
  .home .live-song{padding-left:5%;gap:3.4%}
  .home .live-name{font-size:min(12cqw,calc(68cqw / var(--chars)),calc(var(--staff)*.48));letter-spacing:.02em}
  .home .live-id{font-size:7.6cqw}
 }
+@media(max-width:650px) and (orientation:landscape){
+ .home .live-score{width:39%}
+ .home .live-song i{display:none}
+ .home .live-id{font-size:8.5cqw}
+ .home .live-name{font-size:min(13cqw,calc(74cqw / var(--chars)),calc(var(--staff)*.48));letter-spacing:.01em}
+}
 @media(max-aspect-ratio:9/10),(orientation:portrait) and (max-width:650px){
  .home .live-art{background-position:18.8% 28%}
- .home .live-score{width:93%;height:39%;align-self:end;margin:0 3.5% max(1.8vh,env(safe-area-inset-bottom)) 0}
+ .home .live-score{width:88%;height:35.5%;align-self:end;margin:0 6% max(1.8vh,env(safe-area-inset-bottom)) 0}
  .home .live-shade{background:linear-gradient(#050d3573,transparent 14%,transparent 49%,#0613358c 64%,#040f2cc7 85%,#060f28a1)}
  .home .live-name{font-size:min(12.1cqw,calc(66cqw / var(--chars)),calc(var(--staff)*.5))}
  .home .live-id{font-size:min(7.5cqw,calc(var(--staff)*.31))}
@@ -164,3 +171,38 @@ html{overscroll-behavior:none;overflow:hidden}
 .home.opening #homeTools,.home.opening .live-score{visibility:hidden}
 .home:not(.opening) #homeTools{animation:toolsIn .74s ease-out both}
 @keyframes toolsIn{from{opacity:0;translate:0 -10px}}
+
+/* 转到背面时让开飞行路线。窄屏始终在下方读歌。 */
+.home.rear .live-score{justify-self:start;margin-right:0;margin-left:3.6%}
+.home.rear .live-shade{transform:scaleX(-1)}
+@media(max-aspect-ratio:9/10),(orientation:portrait) and (max-width:650px){
+  .home.rear .live-score{justify-self:end;margin-right:6%;margin-left:0}
+}
+#castKey{display:none}
+.home:not(.opening) #castKey{
+  display:flex;position:absolute;right:env(safe-area-inset-right,0px);top:50%;translate:0 -50%;z-index:1;
+  width:clamp(32px,2.7vw,48px);padding:1.2em 0;flex-direction:column;gap:.66em;
+  color:#ffebba;font:600 clamp(14px,1.21vw,21px)/1 var(--serif);text-shadow:0 0 8px #ffc57585;
+  border-radius:32px 0 0 32px;border:1px solid #ffe4a9a8;border-right:none;
+  box-shadow:0 0 18px #75cbff38,inset 2px 0 14px #96daff24;
+  background:linear-gradient(160deg,#245778cf,#0b1a3fe8 46%,#1d3555d6);touch-action:manipulation
+}
+#castKey span{writing-mode:vertical-rl;letter-spacing:.21em}
+#castKey svg{width:1.4em;filter:drop-shadow(0 0 4px #69e5ff)}
+#castKey::before,#castKey::after{content:"";position:absolute;left:-3px;width:5px;height:5px;rotate:45deg;
+  background:#fff3c9;box-shadow:0 0 9px 2px #edc581;animation:sealGlow 2.6s ease-in-out infinite alternate}
+#castKey::before{top:19%}
+#castKey::after{bottom:19%;animation-delay:-2.6s}
+@keyframes sealGlow{to{opacity:.26}}
+.home #castKey:is(:hover,:focus-visible,[aria-pressed=true]){color:white;border-color:#fff6d7;
+  background:linear-gradient(155deg,#318fa7db,#10243c,#38698f);box-shadow:0 0 23px #91dfff7a,inset 1px 0 8px #ffdf89ab}
+.home.casting :is(#homeTools,.live-score),.home.casting .live-shade{visibility:hidden}
+@media(max-height:480px){.home:not(.opening) #castKey{font-size:12px;gap:5px;padding:.8em 0}}
+@media(prefers-reduced-motion:reduce){#castKey::before,#castKey::after{animation:none}}
+
+/* 横移出左边界时接续同一张图的远景。 */
+.home #broadcast{background:#041534 url("assets/vault.webp") right 40% / max(188vw,190vh) auto no-repeat}
+.home .live-art{mask-image:linear-gradient(90deg,transparent,#000 14%)}
+@media(max-aspect-ratio:9/10),(orientation:portrait) and (max-width:650px){
+  .home .live-art{mask-image:none}
+}

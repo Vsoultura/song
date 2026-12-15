@@ -8,22 +8,24 @@
   <meta name="description" content="央央大宝歌单，御剑云海间的古风歌单、随机抽歌和十二种互动玩法。">
   <link rel="icon" href="assets/mark.svg">
   <script>if (location.hash === "#live") document.documentElement.className="live";</script>
-  <link rel="stylesheet" href="style.css?v=8">
-  <link rel="stylesheet" href="stage.css?v=8">
-  <link rel="stylesheet" href="live.css?v=8">
-  <script defer src="songs.js?v=8"></script>
-  <script defer src="catalog.js?v=8"></script>
-  <script defer src="app.js?v=8"></script>
-  <script defer src="stage.js?v=8"></script>
-  <script defer src="games.js?v=8"></script>
-  <script defer src="poster.js?v=8"></script>
-  <script defer src="lake.js?v=8"></script>
-  <script defer src="motion.js?v=8"></script>
-  <script defer src="flight.js?v=8"></script>
-  <script defer src="live.js?v=8"></script>
-  <link rel="stylesheet" href="scene.css?v=8">
-  <script defer src="scene.js?v=8"></script>
-  <script defer src="arrival.js?v=8"></script>
+  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="stage.css?v=9">
+  <link rel="stylesheet" href="live.css?v=9">
+  <script defer src="songs.js?v=9"></script>
+  <script defer src="catalog.js?v=9"></script>
+  <script defer src="app.js?v=9"></script>
+  <script defer src="stage.js?v=9"></script>
+  <script defer src="games.js?v=9"></script>
+  <script defer src="poster.js?v=9"></script>
+  <script defer src="lake.js?v=9"></script>
+  <script defer src="motion.js?v=9"></script>
+  <script defer src="rig.js?v=9"></script>
+  <script defer src="spell.js?v=9"></script>
+  <script defer src="flight.js?v=9"></script>
+  <script defer src="live.js?v=9"></script>
+  <link rel="stylesheet" href="scene.css?v=9">
+  <script defer src="scene.js?v=9"></script>
+  <script defer src="arrival.js?v=9"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -58,6 +60,14 @@
     <div class="live-glow" aria-hidden="true"></div>
     <div class="live-mask"><div id="liveTrack"></div></div>
   </section>
+  <button type="button" id="castKey" aria-pressed="false" aria-label="万剑齐发" title="万剑齐发">
+    <svg viewBox="0 0 28 36" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true">
+      <path d="M14 1 17 8 15.5 24 14 26 12.5 24 11 8Z" fill="#c8faff"/><path d="M14 6V24" stroke="#579fc1"/>
+      <path d="M5 22Q14 30 23 22Q20 28 15.5 27L14 34 12.5 27Q8 28 5 22Z" fill="#ffdf9b"/>
+      <path d="M8 20 2 8 6 11 9 19 M20 20 26 8 22 11 19 19"/>
+    </svg><span>万剑齐发</span>
+  </button>
+  <div class="sr" id="spellTitles" hidden></div>
   <button id="leaveLive" type="button"><svg aria-hidden="true" class="ico"><use href="#i-back"/></svg>返回</button>
 </main>
 <header id="homeTools">
