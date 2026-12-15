@@ -5,7 +5,8 @@ const riders=[
   {id:"rose",name:"绯凰",hue:"#ffc797"},
   {id:"jade",name:"青筠",hue:"#8affdd"},
   {id:"iris",name:"星阑",hue:"#d6b9ff"},
-  {id:"peach",name:"桃夭",hue:"#ffbfaa"}
+  {id:"peach",name:"桃夭",hue:"#ffbfaa"},
+  {id:"frost",name:"霜华",hue:"#9ccaff"}
 ];
 const swordForms=[
   {name:"御风",view:"R",hint:"右向巡航"},
@@ -89,77 +90,42 @@ function flightDial(button,items,change) {
   };
 }
 
-function createWardrobe(refresh,prepare) {
+// 每次提交的是成对的全身与近景，选角未完成前保持上一位。
+// 常驻仅当前角色；另缓存最多三个最近使用的文件。换装中以最新请求为准。
+function createWardrobe(refresh,prepare,onPose) {
   const controls=$("#flightControls"),status=$("#flightStatus");
   const headshot=$("#riderKey canvas").getContext("2d");
+  const key=storageKey+":cast-v2";
   const cache=new Map();
-  const key=storageKey+":flight";
-  const initial={hero:0,form:0,asset:"moonR",image:new Image()};
-  let original;
-  let current=initial,wanted=initial,ready=null,progress=1,active=false;
-  let version=0,booted=false,preheat=0,settle=0;
+  let initial=[5,0];
+  try {
+    const [hero,form]=JSON.parse(localStorage.getItem(key)||"[]");
+    if(Number.isInteger(hero) && riders[hero] && Number.isInteger(form) && swordForms[form]) initial=[hero,form];
+  } catch {}
+  let current=null,wanted={hero:initial[0],form:initial[1]},ready=null;
+  let version=0,progress=1,active=false,settle=0,loading=false;
   const updateHero=flightDial($("#riderKey"),riders,n=>choose(n,0));
   const updateForm=flightDial($("#stanceKey"),swordForms,n=>choose(0,n));
-  function nameOf(hero,form) {return riders[hero].id+swordForms[form].view;}
-  async function decodeRobe(source) {
-    // 本地脚本内嵌的 WebP。让浏览器在上传前解码为未预乘的位图，避免换人时同步重解码。
-    if(window.createImageBitmap && source.startsWith("data:image/webp;base64,")) {
-      try {
-        const blob=await (await fetch(source)).blob();
-        return await createImageBitmap(blob,{premultiplyAlpha:"none"});
-      } catch { /* 不支持位图解码的浏览器继续用原画 */ }
+
+  function load(url) {
+    const hit=cache.get(url);
+    if(hit) {
+      cache.delete(url);
+      cache.set(url,hit);
+      return hit;
     }
     const img=new Image();
+    img.alt="";
     img.decoding="async";
-    img.src=source;
-    await img.decode();
-    return img;
-  }
-
-  function evict(asset) {
-    const task=cache.get(asset);
-    cache.delete(asset);
-    task.then(image=>{
-      if(image!==current.image && image!==ready?.image) image.close?.();
-    },()=>{});
-  }
-  // 通过脚本按需载入 WebP，file:// 离线打开也能供 WebGL 采样。
-  function load(asset) {
-    if(asset==="moonR") return original;
-    if(asset===current.asset) return Promise.resolve(current.image);
-    if(cache.has(asset)) return cache.get(asset);
-    const task=new Promise((resolve,reject)=>{
-      const script=document.createElement("script");
-      script.src="assets/robes/"+asset+".js?v=15";
-      const timeout=setTimeout(fail,14000);
-      function fail() {
-        clearTimeout(timeout);
-        script.remove();
-        reject(new Error(asset));
-      }
-      script.onerror=fail;
-      script.onload=()=>{
-        if(!script.portrait) return fail();
-        clearTimeout(timeout);
-        resolve(decodeRobe(script.portrait));
-        script.remove();
-        delete script.portrait;
-      };
-      document.head.append(script);
+    img.src=url;
+    const task=img.decode().then(()=>{
+      if(!img.naturalWidth) throw new Error(url);
+      return img;
     });
-    cache.set(asset,task);
-    task.catch(()=>{if(cache.get(asset)===task) cache.delete(asset);});
-    if(cache.size>3) evict(cache.keys().next().value);
+    cache.set(url,task);
+    if(cache.size>5) cache.delete(cache.keys().next().value);
+    task.catch(()=>{if(cache.get(url)===task) cache.delete(url);});
     return task;
-  }
-  function warm() {
-    clearTimeout(preheat);
-    if(!active) return;
-    preheat=setTimeout(()=>{
-      if(!active || document.hidden || navigator.connection?.saveData || wanted!==current) return;
-      load(nameOf((current.hero+1)%riders.length,current.form));
-      load(nameOf(current.hero,(current.form+1)%swordForms.length));
-    },850);
   }
   function label({hero,form}) {
     updateHero(hero);
@@ -167,78 +133,70 @@ function createWardrobe(refresh,prepare) {
     controls.style.setProperty("--jade",riders[hero].hue);
     status.textContent=riders[hero].name+" · "+swordForms[form].name;
   }
-  function portrait() {
-    if(!current.image.width || !headshot) return;
-    const {focus}=riderArt(current.asset);
-    const [x,y]=focus, r=151;
-    headshot.clearRect(0,0,144,144);
-    headshot.drawImage(current.image,x-r,y-r,r*2,r*2,0,0,144,144);
+  function commit() {
+    current=wanted=ready;
+    ready=null;
+    const {hero,form,portrait}=current;
+    const [x,y]=portraitSpecs[riders[hero].id].eyes;
+    if(headshot) {
+      headshot.clearRect(0,0,144,144);
+      headshot.drawImage(portrait,x-290,y-285,580,580,0,0,144,144);
+    }
+    try {localStorage.setItem(key,JSON.stringify([hero,form]));} catch {}
+    controls.removeAttribute("aria-busy");
   }
   function select(hero,form,instant=false) {
-    const ticket=++version,asset=nameOf(hero,form);
-    wanted={hero,form,asset};
+    const ticket=++version;
+    const name=riders[hero].id,asset=name+swordForms[form].view;
+    loading=true;
+    wanted={hero,form};
     ready=null;
     prepare(null);
     label(wanted);
     controls.setAttribute("aria-busy","true");
     clearTimeout(settle);
-    if(instant) request();
-    else settle=setTimeout(request,85);
-    // 快速拨过多个刻度时合并请求，旧请求晚到也不能覆盖最后一次选择。
-    function request() {
-      load(asset).then(image=>{
+    if(instant) request(); else settle=setTimeout(request,90);
+    async function request() {
+      try {
+        const [image,portrait]=await Promise.all([
+          load("assets/flight/"+asset+".png"),load("assets/portraits/"+name+".png")
+        ]);
         if(ticket!==version) return;
-        ready={hero,form,asset,image};
-        controls.removeAttribute("aria-busy");
-        if(instant || reducedMotion.matches || !active || (hero===current.hero && form===current.form)) {
+        ready={hero,form,asset,image,portrait};
+        loading=false;
+        if(!current || instant || reducedMotion.matches || !active) {
           progress=1;
           commit();
-          refresh();
         } else {
-          prepare(ready);
+          if(current.asset!==asset) prepare(ready);
           if(progress===1) progress=0;
         }
-      },()=>{
+        refresh();
+      } catch (error) {
         if(ticket!==version) return;
+        loading=false;
+        ready=null;
         controls.removeAttribute("aria-busy");
-        wanted=current;
-        label(current);
-        toast("人物载入失败，请再试一次");
-      });
+        if(current) label(wanted=current);
+        else if(hero!==0 || form!==0) return select(0,0,true);
+        toast("原画读取失败，请重新选择");
+        console.warn(error);
+      }
     }
   }
   function choose(dh,df) {
     const hero=(wanted.hero+dh+riders.length)%riders.length;
     const form=(wanted.form+df+swordForms.length)%swordForms.length;
+    if(df) onPose();
     select(hero,form);
   }
-  function commit() {
-    const previous=current;
-    current=wanted=ready;
-    ready=null;
-    if(previous.asset!=="moonR" && previous.image!==current.image && !cache.has(previous.asset)) previous.image.close?.();
-    portrait();
-    try {localStorage.setItem(key,JSON.stringify([current.hero,current.form]));} catch {}
-    warm();
+  function reverse() {
+    const next=[1,0,1,4,3,6,5][wanted.form];
+    onPose();
+    select(wanted.hero,next);
   }
   function preload() {
-    if(booted) return;
-    booted=true;
-    original=decodeRobe(moonSilk);
-    original.then(image=>{
-      initial.image=image;
-      if(current===initial) {
-        portrait();
-        refresh();
-      }
-    },()=>toast("人物载入失败，请重新打开歌单"));
-    label(initial);
-    try {
-      const [hero,form]=JSON.parse(localStorage.getItem(key)||"[0,0]");
-      if(Number.isInteger(hero) && riders[hero] && Number.isInteger(form) && swordForms[form] && (hero||form)) {
-        select(hero,form,true);
-      }
-    } catch {}
+    if(!current && !loading) select(wanted.hero,wanted.form,true);
   }
   function frame(dt) {
     if(reducedMotion.matches) {
@@ -246,19 +204,23 @@ function createWardrobe(refresh,prepare) {
       if(ready) commit();
     } else if(progress<1) {
       const before=progress;
-      progress=Math.min(1,progress+dt/.82);
+      progress=Math.min(1,progress+dt/.91);
       if(before<.5 && progress>=.5 && ready) commit();
       if(progress===1 && ready) progress=0;
     }
     return current;
   }
-  function start() {active=true;warm();}
   function stop() {
     active=false;
-    clearTimeout(preheat);
+    clearTimeout(settle);
+    version++;
+    loading=false;
     progress=1;
     if(ready) commit();
-    for(const asset of cache.keys()) evict(asset);
+    cache.clear();
+    if(current) wanted=current;
+    controls.removeAttribute("aria-busy");
   }
-  return {preload,start,stop,frame,get phase(){return progress;}};
+  return {preload,start(){active=true;preload();},stop,frame,reverse,next(){choose(1,0);},
+    get phase(){return progress;}};
 }

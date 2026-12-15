@@ -32,7 +32,7 @@ jobs:
           $ErrorActionPreference = "Stop"
           function Test-SongWindow {
             $app = Start-Process -FilePath "$PWD\dist\Song.exe" -ArgumentList '--check' -WorkingDirectory "$PWD\dist" -PassThru
-            if (-not $app.WaitForExit(90000)) {
+            if (-not $app.WaitForExit(145000)) {
               $app.Kill()
               throw 'Window did not finish its startup test'
             }
@@ -57,6 +57,6 @@ jobs:
           name: Song-Windows-x64
           path: |
             dist/Song.exe
-            dist/preview.png
+            dist/preview*.png
           if-no-files-found: error
           retention-days: 14

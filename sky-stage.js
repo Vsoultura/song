@@ -1,17 +1,17 @@
 "use strict";
 
-// 图层与舞台等高时按实际显示像素采样。分档上限限制抗锯齿缓冲区开销。
+// 最忙时仍按输出物理像素绘制人物。只减少多余的超采样，粒子另行降档。
 function actorPixels(height,tier,dpr,light) {
-  const scale=Math.min(2,Math.max(light ? 1:1.2,dpr||1))*[1,.92,.78,.62][tier];
-  const cap=[light ? 1344:1536,1216,960,736][tier];
-  return Math.min(cap,Math.max(448,Math.ceil(height*scale/32)*32));
+  const native=height*Math.max(1,Math.min(2,dpr||1));
+  const extra=(light ? [1.12,1.06,1,1]:[1.26,1.16,1.06,1])[tier];
+  return Math.min(2560,Math.max(672,Math.ceil(native*extra/32)*32));
 }
 
 // 三维摄影机与角色共用坐标。渲染分辨率只随设备、窗口与性能档改变。
-function createSkyStage(refresh,orbit) {
+function createSkyStage(refresh) {
   const T=window.THREE;
   let canvas,renderer,camera,scene,maiden,blade,trail,flare,light,butterfly;
-  let failed=!T,size=0,aura,asset,staged,displayHeight=0;
+  let failed=!T || (location.protocol==="file:" && !window.songArchive),size=0,aura,asset,staged,displayHeight=0;
   const aspect=1.42;
   const tmp=T && new T.Vector3();
   const anchors={};
@@ -29,26 +29,22 @@ function createSkyStage(refresh,orbit) {
       canvas.width=Math.round(pixels*aspect);
       canvas.height=size=pixels;
       try {
-        const gl=canvas.getContext("webgl2",{alpha:true,antialias:true,premultipliedAlpha:true}) ||
-          canvas.getContext("webgl2",{alpha:true,antialias:false,premultipliedAlpha:true});
-        if(!gl) {failed=true;orbit.block(true);return;}
-        renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true,alpha:true});
+        const gl=canvas.getContext("webgl2",{alpha:true,antialias:false,premultipliedAlpha:true});
+        if(!gl) {failed=true;return;}
+        renderer=new T.WebGLRenderer({canvas,context:gl,antialias:false,alpha:true});
       } catch(error) {
         failed=true;
-        orbit.block(true);
         console.warn("三维场景初始化失败，已使用原画",error);
         return;
       }
       canvas.addEventListener("webglcontextlost",e=>{
         e.preventDefault();
         failed=true;
-        orbit.block(true);
         canvas.style.visibility="hidden";
         refresh();
       });
       canvas.addEventListener("webglcontextrestored",()=>{
         failed=false;
-        orbit.block(false);
         canvas.style.visibility="";
         size=0;
         refresh();
@@ -77,12 +73,6 @@ function createSkyStage(refresh,orbit) {
   }
   function build(entry) {
     const map=new T.Texture(entry.image);
-    if(window.ImageBitmap && entry.image instanceof ImageBitmap) {
-      // ImageBitmap 上传不接受 WebGL 的垂直翻转，直接在纹理坐标中处理。
-      map.flipY=false;
-      map.repeat.y=-1;
-      map.offset.y=1;
-    }
     map.colorSpace=T.SRGBColorSpace;
     map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
     map.needsUpdate=true;
@@ -102,8 +92,8 @@ function createSkyStage(refresh,orbit) {
       renderer.compile(next.group,camera,scene);
     });
   }
-  function dress(entry,actor) {
-    const next=actor || (staged?.asset===entry.asset ? staged:build(entry));
+  function dress(entry) {
+    const next=staged?.asset===entry.asset ? staged:build(entry);
     if(staged===next) staged=null;
     else if(staged) prepare(null);
     if(maiden) {
@@ -112,33 +102,32 @@ function createSkyStage(refresh,orbit) {
       dispose(maiden.group);
     }
     asset=next.asset;
-    const art=actor ? {}:riderArt(asset);
+    const art=riderArt(asset);
     maiden=next;
     maiden.group.add(aura);
     scene.add(maiden.group);
-    blade.group.scale.setScalar(actor ? 935:art.seat ? 975:872);
+    blade.group.scale.setScalar(art.seat ? 975:872);
     blade.group.position.y=art.seat ? art.base[1]-art.seat:-16;
-    const tint=!actor && entry.hero ? riders[entry.hero].hue:0xffffff;
+    const tint=entry.hero ? riders[entry.hero].hue:0xffffff;
     trail.cloth.color.set(tint);
     light.material.color.set(tint);
   }
-  function frame(w,h,t,shot,cast,tier,entry,actor) {
+  function frame(w,h,t,shot,cast,tier,entry) {
     if(!shot.visibility) {
       if(canvas) canvas.style.opacity=0;
       return;
     }
-    if(failed || (!actor && !entry.image.width)) return;
+    if(failed || !entry.image.width) return;
     const {x,y,tall,move,tilt,boost}=shot;
     const dh=targetHeight(w,h,tall);
     const pixels=actorPixels(dh,tier,devicePixelRatio,state.lightEffects);
     if(!scene) setup(pixels);
     if(!scene) return;
     if(!canvas.isConnected) $("#lakeLight").after(canvas);
-    if(!maiden || asset!==(actor?.asset || entry.asset)) {
-      dress(entry,actor);
+    if(!maiden || asset!==entry.asset) {
+      dress(entry);
       canvas.dataset.rider=asset;
     }
-    canvas.classList.toggle("close-shot",shot.focus>.06);
     if(size!==pixels) {
       renderer.setSize(Math.round(pixels*aspect),pixels,false);
       size=pixels;
@@ -180,7 +169,6 @@ function createSkyStage(refresh,orbit) {
     group.traverse(obj=>{
       if(!(obj.isMesh || obj.isSprite)) return;
       if(obj.isMesh) resources.add(obj.geometry);
-      if(obj.isSkinnedMesh) resources.add(obj.skeleton);
       const m=obj.material;
       resources.add(m);
       if(m.map) resources.add(m.map);
@@ -191,12 +179,6 @@ function createSkyStage(refresh,orbit) {
     prepare(null);
     if(!scene) return;
     dispose(scene);
-    // 雪霁会缓存同一副骨架。卸下这次创建的掌光、发簪光和光蝶，
-    // 否则从纯歌单回来会把旧光源连同下一套光源再次提交给显卡。
-    if(maiden) {
-      maiden.group.remove(aura);
-      scene.remove(maiden.group);
-    }
     renderer.renderLists.dispose();
     renderer.setSize(1,1,false);
     canvas.remove();

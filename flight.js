@@ -26,9 +26,11 @@ function createFlight(canvas) {
   const vista = $(".live-art");
   const root=document.documentElement;
   const castKey=$("#castKey");
-  const orbit=createSnowOrbit(refresh),frost=createFrost(refresh);
-  const studio=createSkyStage(refresh,orbit),spell=createSpell();
-  const wardrobe=createWardrobe(refresh,studio.prepare);
+  const viewRoot=$("#broadcast");
+  const portrait=createPortrait(refresh);
+  const orbit=createFlightCamera(refresh,portrait);
+  const studio=createSkyStage(refresh),spell=createSpell();
+  const wardrobe=createWardrobe(refresh,studio.prepare,()=>{portrait.full();orbit.reset();});
   const cadence=createCadence();
   let look,previousView,fromView,blend=1;
   let time=0,travel=0,strength=0,casting=false;
@@ -53,9 +55,7 @@ function createFlight(canvas) {
       mountains.src="assets/vault.webp";
       mountains.decode().catch(()=>{});
     }
-    frost.preload();
     wardrobe.preload();
-    orbit.preload();
   }
 
   function sizeBuffer() {
@@ -233,7 +233,7 @@ function createFlight(canvas) {
   function drawRest(shot,magic,t) {
     const {x,y,span,bank}=shot;
     const dancer=look.image,art=riderArt(look.asset);
-    const [cx,footY]=art.base,cy=footY-765,scale=span/1531;
+    const [cx,footY]=art.base,cy=footY-765-(shot.raise||0),scale=span/1531;
     if(!fallbackArt) {
       fallbackBlade=swordArt(false);
       fallbackArt=document.createElement("canvas");
@@ -252,10 +252,14 @@ function createFlight(canvas) {
     const below=((art.seat || footY)-cy)*scale;
     const foot=x+Math.sin(bank)*below;
     const level=y+Math.cos(bank)*below;
-    const angle=shot.form ? shot.tilt+.065:.071;
+    const az=Math.abs(shot.orbit);
+    const depth=Math.cos(az);
+    const sideProjection=Math.sin(az);
+    const slope=(.107+shot.tilt+depth*(.185+shot.elevation));
+    const angle=Math.atan2(slope,sideProjection);
     const a=(shot.side===1 ? angle:Math.PI-angle)-bank;
-    const reach=shot.form===5 ? .23:art.seat ? .64:.58;
-    const d=span*(reach*(1-shot.move)+.399*shot.move);
+    const reach=art.seat ? .72:.655;
+    const d=span*reach*Math.hypot(sideProjection,slope);
     function along(k) {
       return {x:foot+k*d*Math.cos(a),y:level+k*d*Math.sin(a)+.012*span};
     }
@@ -380,19 +384,21 @@ function createFlight(canvas) {
     const calm=reducedMotion.matches;
     const t=calm ? 6:time;
     strength=calm ? Number(casting):clamp(strength+(casting?1/2.16:-1/1.88)*dt);
-    const original=wardrobe.frame(dt);
-    const ice=frost.frame(clock,dt,casting || strength>0,orbit.active,calm);
-    const entry=ice || original;
+    const entry=wardrobe.frame(dt);
+    if(!entry) return;
+    const full=portrait.frame(clock,dt,casting || strength>0,calm);
+    if(look!==entry) viewRoot.dataset.rider=entry.asset;
     if(look && look.form!==entry.form) {
       if(!casting) clock=6;
       fromView=previousView;
       blend=calm || !fromView ? 1:0;
     }
     look=entry;
-    const shot=flightShot(calm ? 6:clock,w,h,strength,orbit.active ? 0:entry.form);
-    const actor=orbit.frame(shot,t,dt,h);
-    const phase=actor || ice ? 1:wardrobe.phase;
-    shot.visibility=easeRange(Math.abs(phase-.5),.035,.34)*frost.visibility;
+    const shot=flightShot(calm ? 6:clock,w,h,strength,entry.form);
+    orbit.apply(shot,Math.max(0,calm ? 6:clock),dt,w,h,calm);
+    if(shot.enter===1 && !viewRoot.dataset.approach) viewRoot.dataset.approach="1";
+    const phase=wardrobe.phase;
+    shot.visibility=easeRange(Math.abs(phase-.5),.035,.34)*full;
     const magic=easeRange(strength,.55,.96);
     travel+=dt*(.97+shot.boost*1.65)*(1-shot.move*.85);
     ctx.clearRect(0,0,w,h);
@@ -408,7 +414,7 @@ function createFlight(canvas) {
     previousView=view;
     // 低档把远山当前的缩放固定在布局尺寸上，只做整像素平移，避免每帧重采样整幅画。
     const zoom=1.057+.065*view.boost+.086*(1-view.enter)+.074*view.turn;
-    const shift=tall?0:(.103+.182*view.turn-.025*view.boost)*w;
+    const shift=tall?0:(.084+.109*view.turn-.025*view.boost+.086*view.pan)*w;
     if(tier>=2) {
       if(!vista.style.inset) {
         vistaZoom=zoom;
@@ -427,15 +433,15 @@ function createFlight(canvas) {
     }
     heavens(t);
     slipstream(view,false);
-    let anchors=studio.frame(w,h,t,shot,strength,cadence.actorTier,entry,actor);
+    let anchors=studio.frame(w,h,t,shot,strength,cadence.actorTier,entry);
     if((anchors || !shot.visibility) && fallbackArt) releaseArt();
     if(anchors && magic>0) spell.backdrop(ctx,w,h,t,magic,tall,anchors.palm,tier);
     if(!anchors && shot.visibility && entry.image.width) anchors=drawRest(shot,magic,t);
     const origin=anchors?.palm || {x:shot.x,y:shot.y};
     if (anchors) wake(anchors,t,shot);
     slipstream(view,true,anchors?.head);
-    if(!actor && entry.form===6 && strength<.8) blossoms(shot,t);
-    frost.present(w,h,t,shot,tier);
+    if(entry.form===6 && strength<.8) blossoms(shot,t);
+    portrait.present(w,h,t,shot,tier,entry,phase);
     if(phase<1) changeover(phase,entry.hero);
     if (strength>.28) {
       const a=easeRange(strength,.28,.81),r=a*edge*(.073+.009*Math.sin(t*4));
@@ -463,7 +469,7 @@ function createFlight(canvas) {
     ctx=look=previousView=fromView=null;
     blend=1;
     wardrobe.stop();
-    frost.release();
+    portrait.release();
     releaseArt();
     studio.release();
     spell.release();
@@ -478,10 +484,10 @@ function createFlight(canvas) {
   }
   function enter(animated) {
     orbit.reset();
-    frost.reset(animated);
+    portrait.reset();
     clock=animated ? -1.95 : 6;
     travel=time=0;
     resize();
   }
-  return {orbit,frost,preload,enter,draw,resize,release,idle,control,get casting(){return casting;}};
+  return {orbit,portrait,wardrobe,preload,enter,draw,resize,release,idle,control,get casting(){return casting;}};
 }

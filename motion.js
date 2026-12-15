@@ -24,13 +24,13 @@ function flightShot(t,w,h,cast=0,form=0) {
   const orbit=(-1.17+.91*turn+.085*drift+.27*(1-enter))*(1-move)-.51*move;
   const yaw=orbit+.11-.2*turn*(1-move)+.034*Math.sin(f*.33);
   const boost=(.11+.80*rush+.28*(1-enter))*(1-move);
-  const approach=.12+.88*enter;
-  const cruiseHeight=Math.min(h*(tall ? .505:low ? .666:.772),w*(tall ? 1.01:.752));
+  const approach=.15+.85*enter;
+  const cruiseHeight=Math.min(h*(tall ? .565:low ? .775:.877),w*(tall ? 1.09:.805));
   const castHeight=Math.min(h*(tall ? .38:.688),w*(tall ? .83:.482));
-  const span=cruiseHeight*(1+.035*drift-.045*turn)*approach*(1-move)+castHeight*move;
+  const span=cruiseHeight*(1+.016*drift-.019*turn)*approach*(1-move)+castHeight*move;
   const base=tall ? .492:.55+Math.max(0,1.52-w/h)*.13;
   const x=w*((base+sway*(tall ? .016:.038)*Math.sin(f*.235-1)-.117*(1-enter))*(1-move)+.496*move);
-  const y=h*((tall ? .37:low ? .522:.47)-.036*turn-.146*(1-enter)+lift)*(1-move)+
+  const y=h*((tall ? .37:low ? .522:.497)-.009*turn-.15*(1-enter)+.52*lift)*(1-move)+
     h*(tall ? .239:.453)*move;
   const elevation=.012+.022*Math.cos(f*.23)*sway+.029*turn;
   const tilt=-.032+.118*Math.cos(orbit)**2-.075*move;
@@ -147,93 +147,107 @@ function choreograph(s,t,w,h) {
 
 function aimFlightCamera(camera,shot,frameHeight) {
   const {enter,move,orbit,elevation,bank,span}=shot;
-  const focus=shot.focus || 0;
-  const target=765+401*focus;
-  const distance=(shot.distance || 6500-2600*focus)/(.12+.88*enter*(1-move)+.88*move);
-  // 原画的网格按原始镜头标定。仅实体角色随俯仰绕观察点作球面运动。
-  const radius=shot.distance ? distance*Math.cos(elevation):distance;
-  const rise=shot.distance ? distance*Math.sin(elevation):distance*elevation;
+  const target=765+(shot.raise || 0);
+  const distance=(shot.distance || 6500)/(.15+.85*enter*(1-move)+.85*move);
   camera.fov=360/Math.PI*Math.atan(765.5*frameHeight/(distance*span));
   camera.updateProjectionMatrix();
-  camera.position.set(radius*Math.sin(orbit),target+rise,radius*Math.cos(orbit));
+  const radius=distance*Math.cos(elevation);
+  camera.position.set(radius*Math.sin(orbit),target+distance*Math.sin(elevation),radius*Math.cos(orbit));
   camera.lookAt(0,target,0);
   camera.rotateZ(bank);
 }
 
-// 每圈在前方停留更久，掠过背面后回到侧前方。手动转镜时固定机位，直到再按环绕。
-function snowAngle(t) {
-  const phase=Math.max(0,t)/56*Math.PI*2;
-  return -.94+phase-.51*Math.sin(phase-1)-.51*Math.sin(1);
-}
-
-// 俯仰和水平角独立。用展开的角度连续越过背面和 360° 接缝。
-// 环绕恢复时反求同一机位在轨道上的时间，保留正面慢、背面快的节奏。
-function createFlightOrbit() {
-  const start=snowAngle(0),turn=2*Math.PI;
-  let seconds=0,angle=start,pitch=-.1,close=0;
-  let yawGoal=start,pitchGoal=pitch,casting=false,arc=0,arriving=true;
+// 全身采用前侧跟拍。转到相反侧使用同一人物的另一幅原画，避免翻转五官。
+// 手动镜头控制方位、俯仰和推拉。施法时退到全身，收剑后保留用户的机位。
+function createFlightCamera(refresh,portrait) {
+  const button=$("#orbitKey");
+  const {sin,cos,exp}=Math;
+  const limit=(x,a,b)=>Math.max(a,Math.min(b,x));
+  let follow=true,azimuth=1,altitude=0,desired=1,pitch=0,zoom=1,scale=1;
+  let mix=0,previousSide=1,dragPan=0,dragHeight=0;
+  function label() {
+    button.title=follow?"固定镜头 · O":"恢复跟拍 · O";
+    button.setAttribute("aria-pressed",String(!follow));
+    button.setAttribute("aria-label",button.title);
+    button.querySelector("b").textContent=follow?"定镜":"跟拍";
+  }
+  function freeze() {
+    if(!follow) return;
+    desired=azimuth; pitch=altitude; follow=false;
+    label();
+  }
+  function rotate(dx,dy=0) {
+    freeze();
+    desired=limit(desired-previousSide*dx,.095,1.55);
+    pitch=limit(pitch+dy,-.205,.285);
+    dragPan=limit(dragPan-dx,-.65,.65);
+    dragHeight=limit(dragHeight+dy,-.28,.28);
+    if(reducedMotion.matches) refresh();
+  }
+  function dolly(delta) {
+    zoom=limit(zoom*exp(delta),.83,1.54);
+    if(reducedMotion.matches) refresh();
+  }
+  function automate() {
+    if(follow) {portrait.hold();freeze();}
+    else {
+      follow=true;
+      portrait.auto();
+      zoom=1;dragPan=dragHeight=0;
+      label();
+    }
+    refresh();
+  }
   function reset() {
-    angle=yawGoal=start;
-    seconds=close=0;
-    pitch=pitchGoal=-.1;
-    casting=false;
-    arriving=true;
+    desired=azimuth=1;altitude=pitch=0;previousSide=1;
+    follow=true;mix=dragPan=dragHeight=0;zoom=scale=1;
+    label();
   }
-  function drag(yaw,tilt,automatic) {
-    if(automatic) {
-      yawGoal=angle;
-      pitchGoal=pitch;
+  function apply(s,t,dt,w,h,calm) {
+    const {move,enter,side,tall,form}=s;
+    const smooth=k=>calm ? 1:1-exp(-k*dt);
+    const u=1-enter,flight=1-move;
+    // 远处斜向切入，先贴近，再让镜头沿弧线跟上，速度和俯仰错开半拍。
+    const arc=sin(enter*Math.PI);
+    const phase=t*Math.PI/22;
+    const aim=limit(Math.abs(s.orbit)+.15*cos(phase-.45)-.23*arc,.13,1.49);
+    const rise=-.052+.092*sin(phase-.8)+.062*s.boost+.13*u-.10*arc;
+    if(side!==previousSide || enter===0) {
+      azimuth=aim;altitude=rise;
+      previousSide=side;
     }
-    yawGoal+=yaw;
-    pitchGoal=Math.max(-.23,Math.min(.52,pitchGoal+tilt));
+    if(follow) {desired=aim; pitch=rise;}
+    azimuth+=(desired-azimuth)*smooth(follow?3.9:14);
+    altitude+=(pitch-altitude)*smooth(follow?3.5:14);
+    mix+=(Number(!follow)-mix)*smooth(5.9);
+    scale+=(zoom-scale)*smooth(7);
+    const angle=azimuth*flight+(form===2 ? .88:.49)*move;
+    s.orbit=-side*angle;
+    s.yaw=s.orbit+side*((.063-.126*s.turn+.026*cos(.47*t))*flight+.085*mix*(1-angle));
+    s.elevation=altitude*flight-.028*move;
+    s.bank=(s.bank*.53+side*(.048*arc-.019*sin(phase+.7)*enter))*(1-mix)*flight;
+    s.tilt=(.79*s.tilt-.058*arc+.022*sin(phase*3)*enter)*flight;
+    s.turn=cos(angle)**2;
+    const push=1+(scale-1)*enter*flight;
+    s.span*=push;
+    s.distance=4950-460*s.boost-670*(push-1);
+    s.raise=765*Math.max(0,1-1/push);
+    const mid=tall ? .49:.566+Math.max(0,1.46-w/h)*.1;
+    const flyby=.061*side*arc*(.2+cos(enter*2.65));
+    s.x+=w*flight*(flyby+.011*side*sin(phase)*enter);
+    s.x+=(w*mid-s.x)*mix*flight;
+    s.y+=h*flight*(arc*.032+.008*sin(.68*t)*enter);
+    // 跟拍时保留发冠和脚下剑光的安全边距，推近时以额顶为基准升高机位。
+    const whole=s.span/Math.max(1,push);
+    const top=whole*(.5+.084*Math.abs(s.elevation))+.034*h;
+    const bottom=h*(tall ? .684:.945)-whole*.49;
+    if(!tall) s.y+=(limit(s.y,top,Math.max(top,bottom))-s.y)*flight;
+    s.y+=((tall ? .36:.496)*h-s.y)*mix*flight;
+    s.pan=dragPan*mix*flight;
+    s.heightOffset=dragHeight*mix*flight;
+    s.magnify=scale;
   }
-  function resume() {
-    arriving=false;
-    angle=start+((angle-start)%turn+turn)%turn;
-    let lo=0,hi=56;
-    for(let j=0;j<24;j++) {
-      const at=(lo+hi)/2;
-      if(snowAngle(at)<angle) lo=at;
-      else hi=at;
-    }
-    seconds=(lo+hi)/2;
-  }
-  function apply(shot,t,dt,h,auto,detail,calm) {
-    const {enter,move}=shot;
-    const blend=k=>calm ? 1:-Math.expm1(-k*dt);
-    const fly=1-move;
-    if(move>0) {
-      if(!casting) {
-        const delta=-.31-angle;
-        arc=Math.atan2(Math.sin(delta),Math.cos(delta));
-      }
-      casting=true;
-    } else {
-      casting=false;
-      if(auto) {
-        if(enter===1 && !calm) seconds+=dt;
-        angle=snowAngle(seconds)+(arriving ? .48*(1-enter):0);
-        // 迎面低机位，侧向伴飞时升高，背面跟拍时越过肩线。
-        const height=.058-.178*Math.cos(angle+.16)+.066*Math.sin(2*angle-.7);
-        pitch+=(height-pitch)*blend(2.4);
-      } else {
-        angle+=(yawGoal-angle)*blend(15);
-        pitch+=(pitchGoal-pitch)*blend(15);
-      }
-    }
-    close+=(Number(detail)-close)*blend(4.6);
-    const focus=close*enter*fly;
-    shot.focus=focus;
-    shot.orbit=angle+move*arc;
-    const side=Math.sin(shot.orbit),front=Math.cos(shot.orbit);
-    shot.turn=.5+.5*front;
-    shot.elevation=pitch*fly*(1-.45*focus)-.035*move;
-    shot.y+=((shot.tall ? .389:.493)*h-shot.y)*focus;
-    // 以透视镜头随人物推进。拉近时保留额顶空间，侧飞时兼顾剑尖和剑穗。
-    shot.distance=(4100+420*side*side-480*shot.boost)*(1-focus)+2550*focus;
-    shot.span*=(1+1.14*focus)*(1-.052*side*side*fly*(1-focus));
-    shot.tilt=(-.012+.038*Math.sin(t*.63)+.025*front-.048*shot.boost)*fly;
-    shot.bank=(.48*shot.bank-.028*side*shot.boost)*fly*(1-focus);
-  }
-  return {drag,resume,apply,reset};
+  button.addEventListener("click",automate);
+  label();
+  return {apply,reset,rotate,dolly,automate};
 }

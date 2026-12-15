@@ -178,17 +178,18 @@ const liveShow = (() => {
   view.addEventListener("pointerdown",e=>{
     if (e.target.closest("button") || !e.isPrimary || e.button!==0) return;
     gesture = {id:e.pointerId,x:e.clientX,y:e.clientY,start:e.clientY,moved:false,
-      canTurn:flight.orbit.active && !flight.casting && effects===flight && !e.target.closest(".live-score")};
+      canTurn:!flight.casting && effects===flight && !e.target.closest(".live-score")};
     view.setPointerCapture(e.pointerId);
   });
   view.addEventListener("pointermove",e=>{
     if (gesture?.id!==e.pointerId) return;
     const dx=e.clientX-gesture.x,dy=e.clientY-gesture.start;
     if (!gesture.moved && gesture.canTurn && !flight.casting && Math.hypot(dx,dy)>5) {
+      flight.portrait.hold();
       gesture.turning=gesture.moved=true;
     }
     if (gesture.turning && !flight.casting) {
-      flight.orbit.rotate(-dx*Math.PI*2/Math.max(innerWidth*.68,320),
+      flight.orbit.rotate(-dx*2.7/Math.max(innerWidth,320),
         (e.clientY-gesture.y)*1.1/Math.max(innerHeight,320));
       gesture.y=e.clientY;
       gesture.x=e.clientX;
@@ -215,6 +216,11 @@ const liveShow = (() => {
       if (e.deltaY) flight.control("wheel",Math.sign(e.deltaY));
       return;
     }
+    if(effects===flight && !e.target.closest(".live-score,button")) {
+      flight.portrait.hold();
+      flight.orbit.dolly(Math.max(-.115,Math.min(.115,-e.deltaY*(e.deltaMode ? .035:.0012))));
+      return;
+    }
     scrub(e.deltaY * (e.deltaMode===1 ? 18 : e.deltaMode===2 ? score.clientHeight : 1));
   },{passive:false});
   window.addEventListener("keydown",e=>{
@@ -235,21 +241,21 @@ const liveShow = (() => {
     }
     if (effects===flight && !flight.casting) {
       const k=e.key.toLowerCase();
-      const orbit=flight.orbit;
-      if(!orbit.active && (k==="h" || (k==="z" && flight.frost.enabled))) {
+      const {orbit,portrait,wardrobe}=flight;
+      const action={h:wardrobe.next,x:wardrobe.reverse,o:orbit.automate,z:portrait.zoom}[k];
+      if(action) {
         e.preventDefault();
-        if(!e.repeat) (k==="h" ? flight.frost.toggle:flight.frost.zoom)();
+        if(!e.repeat) action();
         return;
       }
-      if(orbit.active && e.shiftKey && (k==="arrowup" || k==="arrowdown")) {
+      const pan=k==="arrowleft" || k==="arrowright";
+      const tilt=e.shiftKey && (k==="arrowup" || k==="arrowdown");
+      if(pan || tilt || ["-","=","+"].includes(k)) {
         e.preventDefault();
-        orbit.rotate(0,k==="arrowup" ? .06:-.06);
-        return;
-      }
-      if(k==="v" || orbit.active && ["o","z","arrowleft","arrowright"].includes(k)) {
-        e.preventDefault();
-        if(k.startsWith("arrow")) orbit.rotate(k==="arrowleft" ? -.26:.26);
-        else if(!e.repeat) ({v:orbit.toggle,o:orbit.automate,z:orbit.near})[k]();
+        portrait.hold();
+        if(pan) orbit.rotate(k==="arrowleft" ? -.16:.16);
+        else if(tilt) orbit.rotate(0,k==="arrowup" ? .06:-.06);
+        else orbit.dolly(k==="-" ? -.07:.07);
         return;
       }
     }

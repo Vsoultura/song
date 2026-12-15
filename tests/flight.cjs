@@ -4,7 +4,7 @@
 const {readFileSync}=require("node:fs");
 const assert=require("node:assert/strict");
 const T=require("../assets/vendor/three.min.js");
-const scripts=["motion","maiden","riders","wardrobe"].map(name=>readFileSync(__dirname+"/../"+name+".js","utf8"));
+const scripts=["motion","riders","wardrobe"].map(name=>readFileSync(__dirname+"/../"+name+".js","utf8"));
 const {buildRider,flightShot,aimFlightCamera,riders,swordForms}=Function(scripts.join("\n")+
   "\nreturn {buildRider,flightShot,aimFlightCamera,riders,swordForms};")();
 const camera=new T.PerspectiveCamera(18,1.42,80,90000);

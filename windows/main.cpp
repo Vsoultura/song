@@ -225,7 +225,7 @@ int run(HINSTANCE instance) {
     AdjustWindowRectExForDpi(&border, style, FALSE, 0, dpi);
     const int bw = border.right-border.left, bh = border.bottom-border.top;
     const int width = desk.right-desk.left, height = desk.bottom-desk.top;
-    const int unit = std::max(1, std::min({120, MulDiv(80,dpi,96), (width-bw-24)/16, (height-bh-24)/9}));
+    const int unit = std::max(1, std::min({120, (width-bw-24)/16, (height-bh-24)/9}));
     const int w = unit*16+bw, h = unit*9+bh;
     window = CreateWindowExW(0, wc.lpszClassName, title, style,
         desk.left+(width-w)/2, desk.top+(height-h)/2, w, h, nullptr, nullptr, instance, nullptr);
