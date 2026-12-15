@@ -1,0 +1,62 @@
+name: Windows portable
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows.yml'
+      - 'windows/**'
+      - 'assets/**'
+      - '*.js'
+      - '*.css'
+      - 'index.html'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build x64 EXE
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
+          call "%VS%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
+          python windows\build.py
+      - name: Run installed WebView2 or provision it on the build runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          function Test-SongWindow {
+            $app = Start-Process -FilePath "$PWD\dist\Song.exe" -ArgumentList '--check' -WorkingDirectory "$PWD\dist" -PassThru
+            if (-not $app.WaitForExit(90000)) {
+              $app.Kill()
+              throw 'Window did not finish its startup test'
+            }
+            Write-Host "Window check returned $($app.ExitCode)"
+            return $app.ExitCode
+          }
+          $result = Test-SongWindow
+          if ($result -in 10,11) {
+            $installer = "$env:RUNNER_TEMP\MicrosoftEdgeWebView2Setup.exe"
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $installer
+            $sig = Get-AuthenticodeSignature $installer
+            if ($sig.Status -ne "Valid" -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation,') {
+              throw 'Unable to verify WebView2 runtime installer'
+            }
+            Start-Process $installer -ArgumentList '/silent','/install' -Wait
+            $result = Test-SongWindow
+          }
+          if ($result -ne 0) { throw "Windows check failed at step $result" }
+          Get-FileHash dist/Song.exe -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Song-Windows-x64
+          path: |
+            dist/Song.exe
+            dist/preview.png
+          if-no-files-found: error
+          retention-days: 14
